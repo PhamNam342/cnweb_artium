@@ -87,7 +87,12 @@ export function CommentThread({ targetType, targetId, totalCount }: CommentThrea
   async function loadMore() {
     setLoadingMore(true);
     try {
-      const p = await commentsApi.list({ targetType, targetId, page: page + 1, pageSize: PAGE_SIZE });
+      const p = await commentsApi.list({
+        targetType,
+        targetId,
+        page: page + 1,
+        pageSize: PAGE_SIZE,
+      });
       setRoots((r) => appendUnique(r, p.items));
       setPage(p.page);
       setTotalPages(p.totalPages);
@@ -101,7 +106,15 @@ export function CommentThread({ targetType, targetId, totalCount }: CommentThrea
   const patchReplies = (rootId: string, patch: Partial<RepliesState>) =>
     setReplies((s) => ({
       ...s,
-      [rootId]: { items: [], open: false, loading: false, page: 0, totalPages: 1, ...s[rootId], ...patch },
+      [rootId]: {
+        items: [],
+        open: false,
+        loading: false,
+        page: 0,
+        totalPages: 1,
+        ...s[rootId],
+        ...patch,
+      },
     }));
 
   async function loadReplies(rootId: string, next = 1) {
@@ -228,11 +241,15 @@ export function CommentThread({ targetType, targetId, totalCount }: CommentThrea
         </div>
       )}
       {status === 'error' && (
-        <button type="button" className="btn btn--outline btn--sm" onClick={() => {
+        <button
+          type="button"
+          className="btn btn--outline btn--sm"
+          onClick={() => {
             setStatus('loading');
             setError(null);
             setAttempt((n) => n + 1);
-          }}>
+          }}
+        >
           Thử lại
         </button>
       )}

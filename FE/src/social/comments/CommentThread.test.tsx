@@ -38,7 +38,13 @@ function comment(over: Partial<Comment> & { id: string }): Comment {
   };
 }
 
-const page = (items: Comment[]) => ({ items, total: items.length, page: 1, pageSize: 20, totalPages: 1 });
+const page = (items: Comment[]) => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: 20,
+  totalPages: 1,
+});
 
 function renderThread(items: Comment[], loggedIn = true) {
   api.list.mockResolvedValue(page(items));
@@ -87,7 +93,9 @@ describe('CommentThread', () => {
     );
     // gửi xong: hiện ngay trong danh sách và xóa ô nhập
     expect(
-      screen.getByText((_, el) => el?.className === 'comment__body' && el.textContent === 'abc\ndef'),
+      screen.getByText(
+        (_, el) => el?.className === 'comment__body' && el.textContent === 'abc\ndef',
+      ),
     ).toBeInTheDocument();
     await waitFor(() => expect(composer()).toHaveValue(''));
     expect(screen.getByText('Bình luận (1)')).toBeInTheDocument();
@@ -198,7 +206,10 @@ describe('CommentThread', () => {
     const replyButtons = screen.getAllByRole('button', { name: 'Trả lời' });
     await user.click(replyButtons[0]);
     expect(screen.getByText(/Đang trả lời/)).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Viết câu trả lời' }), 'trả lời mới{Enter}');
+    await user.type(
+      screen.getByRole('textbox', { name: 'Viết câu trả lời' }),
+      'trả lời mới{Enter}',
+    );
     expect(await screen.findByText('trả lời mới')).toBeInTheDocument();
     expect(api.create).toHaveBeenCalledWith(
       expect.objectContaining({ parentId: 'root', content: 'trả lời mới' }),

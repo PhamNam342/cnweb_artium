@@ -101,7 +101,12 @@ const findRow = (id: string): Row | undefined => {
 };
 
 export const commentsMock = {
-  async list(q: { targetType: CommentTargetType; targetId: string; page?: number; pageSize?: number }) {
+  async list(q: {
+    targetType: CommentTargetType;
+    targetId: string;
+    page?: number;
+    pageSize?: number;
+  }) {
     await delay();
     const roots = rowsFor(q.targetType, q.targetId).filter(
       (r) => !r.parentId && (!r.deleted || r.replyCount > 0),
