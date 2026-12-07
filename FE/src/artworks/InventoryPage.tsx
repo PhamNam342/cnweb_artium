@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { Menu } from '../components/Menu';
 import { ApiError } from '../lib/api';
 import { artworksApi } from './artworks-api';
 import { LISTING_LABEL, STATUS_LABEL } from './form';
@@ -28,49 +29,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'archived', label: 'Lưu trữ' },
 ];
 const PAGE_SIZE = 12;
-
-function useOutsideClose(open: boolean, close: () => void) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) close();
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, close]);
-  return ref;
-}
-
-function Menu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  const ref = useOutsideClose(open, close);
-  return (
-    <div className="menu" ref={ref}>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <Icon name="more" size={20} />
-      </button>
-      {open && (
-        <div className="menu__list" role="menu">
-          {children(close)}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function Dialog({
   title,

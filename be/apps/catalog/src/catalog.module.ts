@@ -11,6 +11,7 @@ import { ArtworksModule } from './artworks/artworks.module';
 import { catalogEnvSchema } from './config/catalog-env';
 import { FoldersModule } from './folders/folders.module';
 import { SellersModule } from './sellers/sellers.module';
+import { SocialCountsModule } from './social/social-counts.module';
 import { TagsModule } from './tags/tags.module';
 import { UploadsModule } from './uploads/uploads.module';
 
@@ -33,6 +34,7 @@ import { UploadsModule } from './uploads/uploads.module';
     TagsModule,
     UploadsModule,
     SellersModule,
+    SocialCountsModule,
   ],
 })
 export class CatalogModule {}

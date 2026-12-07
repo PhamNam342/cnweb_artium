@@ -8,6 +8,7 @@ import { StorageModule } from '@app/storage';
 import { Module } from '@nestjs/common';
 import { join } from 'node:path';
 import { socialEnvSchema } from './config/social-env';
+import { CommentsModule } from './comments/comments.module';
 import { SummariesModule } from './summaries/summaries.module';
 import { TargetsModule } from './targets/targets.module';
 
@@ -28,6 +29,7 @@ import { TargetsModule } from './targets/targets.module';
     StorageModule,
     SummariesModule,
     TargetsModule,
+    CommentsModule,
   ],
 })
 export class SocialModule {}

@@ -6,11 +6,11 @@ Mỗi việc làm trên một nhánh riêng tách từ `main`, xong thì mở Pu
 
 ## Đặt tên nhánh
 
-| Loại | Mẫu | Ví dụ |
-| --- | --- | --- |
-| Tính năng | `feature/<phạm-vi>-<tên-ngắn>` | `feature/social-01-like`, `feature/social-04-moments-dang` |
-| Sửa lỗi | `fix/<tên-ngắn>` | `fix/discover-empty-image` |
-| Tài liệu, cấu hình | `chore/<tên-ngắn>` hoặc `docs/<tên-ngắn>` | `docs/readme-setup` |
+| Loại                  | Mẫu                                               | Ví dụ                                                        |
+| ---------------------- | -------------------------------------------------- | -------------------------------------------------------------- |
+| Tính năng            | `feature/<phạm-vi>-<tên-ngắn>`                | `feature/social-01-like`, `feature/social-04-moments-dang` |
+| Sửa lỗi              | `fix/<tên-ngắn>`                               | `fix/discover-empty-image`                                   |
+| Tài liệu, cấu hình | `chore/<tên-ngắn>` hoặc `docs/<tên-ngắn>` | `docs/readme-setup`                                          |
 
 Một nhánh chỉ làm **một issue**. Việc lớn thì tách issue nhỏ, đừng dồn vào một nhánh.
 
@@ -34,14 +34,14 @@ Commit thường xuyên, mỗi commit một thay đổi có ý nghĩa. Tên comm
 <loại>(<phạm vi>): <mô tả ngắn>
 ```
 
-| Loại | Khi nào |
-| --- | --- |
-| `feat` | Thêm tính năng |
-| `fix` | Sửa lỗi |
-| `test` | Thêm hoặc sửa test |
-| `docs` | Tài liệu |
+| Loại        | Khi nào                               |
+| ------------ | -------------------------------------- |
+| `feat`     | Thêm tính năng                      |
+| `fix`      | Sửa lỗi                              |
+| `test`     | Thêm hoặc sửa test                  |
+| `docs`     | Tài liệu                             |
 | `refactor` | Sửa code nhưng không đổi hành vi |
-| `chore` | Cấu hình, thư viện, script |
+| `chore`    | Cấu hình, thư viện, script         |
 
 Ví dụ: `feat(social): like artwork`, `fix(catalog): folder move depth`, `test(social): comment permissions`.
 

@@ -84,6 +84,8 @@ export interface SellerSummary {
 
 /** Tác phẩm như người xem thấy: kèm thông tin nghệ sĩ. */
 export interface PublicArtwork extends Artwork {
+  /** Số bình luận chưa xóa (catalog cập nhật qua event social.comment.changed). */
+  commentCount?: number;
   seller: SellerSummary | null;
 }
 

@@ -233,3 +233,22 @@ export class MomentTargetResolver implements TargetResolver, OnModuleInit {
 4. Nhận event: `rabbit.subscribe({ queue: 'catalog.commerce-events', routingKeys: ['commerce.order.*'], handler })`
    và bọc xử lý trong `inbox.processOnce(envelope.id, 'catalog.reserve', ...)`.
 5. Sửa schema thì sửa `docs/database/tools/schema_spec.py` rồi chạy `npm run docs:db` ở thư mục gốc.
+
+## API Social: bình luận (`/api/comments`)
+
+Bình luận dưới tác phẩm (và moment), trả lời **1 cấp**. Swagger: `http://localhost:3004/docs`.
+
+| Method | Đường dẫn | Quyền | Ghi chú |
+| --- | --- | --- | --- |
+| GET | `/api/comments?targetType&targetId&page&pageSize` | Công khai | Chỉ câu gốc, cũ trước mới sau, `pageSize` ≤ 50 (mặc định 20). Câu gốc đã xóa chỉ hiện khi còn trả lời (`deleted: true`, `content: null`) |
+| GET | `/api/comments/:id/replies?page&pageSize` | Công khai | Câu trả lời của một câu gốc, cũ trước mới sau |
+| POST | `/api/comments` | Đăng nhập | `{targetType, targetId, content, parentId?}` → 201. `parentId` trỏ vào câu trả lời thì BE tự gắn về câu gốc; khác đối tượng → 400. Tối đa 10 bình luận / phút / người (429) |
+| PATCH | `/api/comments/:id` | Tác giả | `{content}` → 200, đặt `editedAt`. Đã xóa → 404 |
+| DELETE | `/api/comments/:id` | Tác giả / chủ đối tượng | 204. Xóa mềm (`deleted_at`), giữ nguyên `content` trong DB |
+
+- `content`: bỏ khoảng trắng đầu cuối, dài 1–1000 ký tự, lưu văn bản thuần (không lọc HTML; FE hiển thị bằng text).
+- `targetType`: `artwork` hoặc `moment` (không bình luận vào bình luận).
+- Tác phẩm nháp / đã gỡ: đọc và viết đều 404; xóa vẫn được.
+- Mỗi lần tạo / xóa, social ghi outbox `social.comment.changed {targetType, targetId, targetOwnerId, count}` (count = số bình luận chưa xóa, tính cả trả lời). Catalog (`social-counts.consumer.ts`) nhận và cập nhật `artworks.comment_count`.
+- Bình luận đăng ký resolver `comment` vào `TargetRegistry` nên like được bình luận (issue 01). `likedByMe` đọc bảng `reactions` khi bảng này đã có; chưa có thì trả `false`.
+- Seed (`npm run seed`) tạo 4 bình luận + 2 trả lời trên tác phẩm "Phố cổ mùa thu".
