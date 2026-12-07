@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 
-/** Đóng khi bấm ra ngoài hoặc nhấn Esc. */
 function useOutsideClose(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -21,7 +20,11 @@ function useOutsideClose(open: boolean, close: () => void) {
   return ref;
 }
 
-/** Nút ⋯ mở danh sách thao tác. children nhận hàm close để đóng menu sau khi chọn. */
+/**
+ * Menu ⋯ thả xuống. Tách từ artworks/InventoryPage để bình luận dùng chung.
+ * Dòng chứa menu đang mở cần `position: relative; z-index` cao hơn các dòng sau
+ * (xem `.art-row:has(.menu__list)` trong studio.css) để menu không bị che.
+ */
 export function Menu({
   label,
   children,

@@ -7,6 +7,7 @@ import { useAuth } from '../auth/auth-context';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
+import { CommentThread } from '../social/comments/CommentThread';
 import { ArtCard } from './ArtCard';
 import { priceLabel } from './price';
 
@@ -203,6 +204,10 @@ export function ArtworkPage() {
           )}
         </aside>
       </div>
+
+      {(a.status === 'published' || a.status === 'sold_out') && (
+        <CommentThread targetType="artwork" targetId={a.id} totalCount={a.commentCount} />
+      )}
 
       {more.length > 0 && a.seller && (
         <section className="more-by" aria-label="Tác phẩm khác của nghệ sĩ">

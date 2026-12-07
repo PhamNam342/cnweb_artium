@@ -476,3 +476,162 @@ a.user-chip:hover .user-chip__name {
     padding: 20px;
   }
 }
+
+/* ---------- Bình luận (issue 02) ---------- */
+.comments {
+  margin-top: 40px;
+  max-width: 760px;
+}
+.comments__title {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+.comments__empty {
+  color: var(--c-text-2);
+  font-size: 14px;
+}
+.comments__list {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.comments__thread {
+  min-width: 0;
+}
+.comments__toggle {
+  margin: 6px 0 0 46px;
+  font-size: 13px;
+}
+.comments__replies {
+  margin: 12px 0 0 46px;
+  padding-left: 14px;
+  border-left: 2px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.comments__more {
+  margin-top: 20px;
+}
+
+.comment {
+  min-width: 0;
+}
+/* Dòng đang mở menu ⋯ nổi lên trên các bình luận phía sau, để menu thả xuống không bị đè */
+.comment:has(.menu__list) {
+  position: relative;
+  z-index: 30;
+}
+.comment__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.comment__head .user-chip {
+  flex: 1;
+}
+.comment__body {
+  margin: 6px 0 0 46px;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-line; /* giữ xuống dòng; nội dung là text thuần */
+  overflow-wrap: anywhere;
+}
+.comment--reply .comment__body {
+  margin-left: 38px;
+}
+.comment__actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 0 46px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.comment--reply .comment__actions {
+  margin-left: 38px;
+}
+.comment__deleted {
+  margin: 0 0 0 46px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--c-text-2);
+}
+.comment .composer {
+  margin-left: 46px;
+}
+.comment--reply .composer {
+  margin-left: 38px;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.composer__replying {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.composer__input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  max-height: 9em; /* ≈ 6 dòng, quá thì cuộn */
+  padding: 9px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: none;
+  overflow-y: auto;
+}
+.composer__input[aria-invalid='true'] {
+  border-color: var(--c-danger);
+}
+.composer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.composer__count {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.composer__count--over {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .comments__toggle,
+  .comment__body,
+  .comment__actions,
+  .comment__deleted,
+  .comment .composer,
+  .comments__replies {
+    margin-left: 0;
+  }
+  .comments__replies {
+    margin-left: 12px;
+    padding-left: 10px;
+  }
+  .comment--reply .comment__body,
+  .comment--reply .comment__actions,
+  .comment--reply .composer {
+    margin-left: 0;
+  }
+}

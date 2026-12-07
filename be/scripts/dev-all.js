@@ -10,13 +10,12 @@ const { ALL_APPS } = require('./apps');
 
 const apps = process.argv.slice(2).length ? process.argv.slice(2) : ALL_APPS;
 const colors = [36, 33, 32, 35, 34, 31];
-const nest = path.resolve(__dirname, '../node_modules/.bin/nest');
+const nest = require.resolve('@nestjs/cli/bin/nest.js', { paths: [path.resolve(__dirname, '..')] });
 const children = apps.map((app, i) => {
   const tag = `\x1b[${colors[i % colors.length]}m[${app}]\x1b[0m `;
-  const child = spawn(nest, ['start', app, '--watch', '--preserveWatchOutput'], {
+  const child = spawn(process.execPath, [nest, 'start', app, '--watch', '--preserveWatchOutput'], {
     cwd: path.resolve(__dirname, '..'),
     env: process.env,
-    shell: process.platform === 'win32',
   });
   const pipe = (stream, out) =>
     stream.on('data', (d) =>
