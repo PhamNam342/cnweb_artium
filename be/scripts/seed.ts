@@ -760,6 +760,57 @@ async function seedComments(catalogDs: DataSource): Promise<void> {
     await socialDs.destroy();
   }
 }
+/**
+ * Quan hệ theo dõi mẫu: buyer@artium.vn theo dõi lan.nguyen và minh.tran;
+ * hai nghệ sĩ theo dõi lẫn nhau.
+ */
+async function seedFollows(): Promise<void> {
+  const url = process.env.SOCIAL_DATABASE_URL;
+  if (!url) {
+    console.log('  ⚠ Bỏ qua: chưa có SOCIAL_DATABASE_URL trong be/.env');
+    return;
+  }
+  const socialDs = await new DataSource({ type: 'postgres', url }).initialize();
+  try {
+    const pairs: [string, string][] = [
+      [U.collector, U.lan],
+      [U.collector, U.minh],
+      [U.lan, U.minh],
+      [U.minh, U.lan],
+    ];
+    const ids = [U.collector, U.lan, U.minh];
+    const q = socialDs.createQueryRunner();
+    await q.startTransaction();
+    try {
+      await q.query(
+        `DELETE FROM follows WHERE follower_id = ANY($1) AND followee_id = ANY($1)`,
+        [ids],
+      );
+      for (const [i, [follower, followee]] of pairs.entries()) {
+        await q.query(
+          `INSERT INTO follows (follower_id, followee_id, created_at)
+           VALUES ($1, $2, now() - ($3 || ' minutes')::interval)
+           ON CONFLICT DO NOTHING`,
+          [follower, followee, String((pairs.length - i) * 30)],
+        );
+      }
+      await q.commitTransaction();
+    } catch (e) {
+      await q.rollbackTransaction();
+      throw e;
+    } finally {
+      await q.release();
+    }
+    console.log(`  ${pairs.length} lượt theo dõi mẫu`);
+  } catch (e) {
+    console.log(
+      `  ⚠ Không tạo được theo dõi mẫu (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await socialDs.destroy();
+  }
+}
+
 async function main(): Promise<void> {
   const identityDs = await new DataSource({
     type: 'postgres',
@@ -781,6 +832,8 @@ async function main(): Promise<void> {
     await syncSocial(identityDs, catalogDs);
     console.log('▶ social: bình luận mẫu');
     await seedComments(catalogDs);
+    console.log('▶ social: theo dõi mẫu');
+    await seedFollows();
 
     console.log(`\n✔ Xong. Mật khẩu mọi tài khoản: ${SEED_PASSWORD}\n`);
     console.table(
