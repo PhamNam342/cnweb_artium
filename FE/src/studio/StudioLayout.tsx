@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { AppHeader } from '../components/AppHeader';
+import { SiteFooter } from '../components/SiteFooter';
 import { Icon, type IconName } from '../components/Icon';
 
 interface NavItem {
@@ -14,6 +15,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/home', label: 'Khám phá', icon: 'compass', end: true },
+  { to: '/moments', label: 'Moments', icon: 'moment', end: true },
   {
     to: '/studio/artworks',
     label: 'Kho tác phẩm',
@@ -21,6 +23,8 @@ const NAV: NavItem[] = [
     end: false,
     sellerOnly: true,
   },
+  { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false },
+  { to: '/studio/orders', label: 'Đơn bán', icon: 'truck', end: true, sellerOnly: true },
   { to: '/profile', label: 'Hồ sơ', icon: 'user', end: true },
 ];
 
@@ -43,6 +47,17 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
           {children}
         </main>
       </div>
+    </>
+  );
+}
+
+/** Khung trang Khám phá (Figma "Main Discover Page"): header + nội dung rộng hết màn hình + footer, không có menu trái. */
+export function SiteLayout({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <AppHeader />
+      <main className="site-main">{children}</main>
+      <SiteFooter />
     </>
   );
 }

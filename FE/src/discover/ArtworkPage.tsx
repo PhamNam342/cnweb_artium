@@ -7,11 +7,14 @@ import { useAuth } from '../auth/auth-context';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
-import { CommentThread } from '../social/comments/CommentThread';
+import { CommentsDialog } from '../social/comments/CommentsDialog';
 import { FollowButton } from '../social/follows/FollowButton';
-import { followsApi } from '../social/social-api';
+import { compactCount } from '../social/reactions/count';
+import { LikeButton } from '../social/reactions/LikeButton';
+import { followsApi, reactionsApi, type ReactionState } from '../social/social-api';
 import { ArtCard } from './ArtCard';
 import { priceLabel } from './price';
+import { BuyBox } from '../commerce/BuyBox';
 
 const SHIPPING_LABEL = { box: 'Đóng hộp', crate: 'Đóng thùng gỗ', tube: 'Cuộn trong ống' } as const;
 
@@ -24,6 +27,8 @@ export function ArtworkPage() {
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const [more, setMore] = useState<PublicArtwork[]>([]);
+  const [reaction, setReaction] = useState<ReactionState | null>(null);
+  const [comments, setComments] = useState(false);
   const [followingArtist, setFollowingArtist] = useState(false);
 
   const sellerId = a?.sellerId;
@@ -47,6 +52,10 @@ export function ArtworkPage() {
         if (!alive) return;
         setA(res);
         setActive(0);
+        reactionsApi
+          .get('artwork', res.id)
+          .then((r) => alive && setReaction(r))
+          .catch(() => undefined);
         if (res.seller) {
           publicApi
             .list({ sellerSlug: res.seller.slug, pageSize: 5 })
@@ -84,6 +93,18 @@ export function ArtworkPage() {
   const img = a.images[active] ?? a.coverImage;
   const isOwner = user?.id === a.sellerId;
   const sold = a.status === 'sold_out' || a.listingType === 'sold';
+  const isPublic = a.status === 'published' || a.status === 'sold_out';
+  const status = sold
+    ? { tone: 'muted', label: 'Đã bán' }
+    : a.listingType === 'for_sale'
+      ? {
+          tone: 'ok',
+          label: a.quantityAvailable > 1 ? `Đang bán · còn ${a.quantityAvailable} bản` : 'Đang bán',
+        }
+      : a.listingType === 'inquire'
+        ? { tone: 'info', label: 'Liên hệ để hỏi giá' }
+        : { tone: 'muted', label: 'Chỉ trưng bày' };
+  const commentCount = a.commentCount ?? 0;
   const facts: [string, string][] = [
     ['Năm sáng tác', a.creationYear ? String(a.creationYear) : '—'],
     ['Chất liệu', a.medium || '—'],
@@ -148,7 +169,7 @@ export function ArtworkPage() {
         <aside className="artwork-info">
           {a.seller && (
             <div className="artist-chip__row">
-              <div className="artist-chip">
+              <Link to={`/artists/${a.seller.slug}`} className="artist-chip">
                 <Avatar name={a.seller.displayName} url={a.seller.avatarUrl} size={40} />
                 <div>
                   <strong>
@@ -157,7 +178,7 @@ export function ArtworkPage() {
                   </strong>
                   <span>artium.vn/{a.seller.slug}</span>
                 </div>
-              </div>
+              </Link>
               <FollowButton
                 userId={a.sellerId}
                 initialFollowing={followingArtist}
@@ -169,41 +190,66 @@ export function ArtworkPage() {
           {a.creatorName && a.creatorName !== a.seller?.displayName && (
             <p className="artwork-info__creator">Tác giả: {a.creatorName}</p>
           )}
-          <p className="artwork-info__price" data-sold={sold || undefined}>
-            {priceLabel(a)}
-          </p>
-          {a.listingType === 'sold' && a.saleRecord?.soldPrice && (
-            <p className="field__hint">
-              Đã bán {formatVnd(a.saleRecord.soldPrice)} ₫
-              {a.saleRecord.soldAt &&
-                ` · ${new Date(a.saleRecord.soldAt).toLocaleDateString('vi-VN')}`}
-            </p>
-          )}
-
-          {isOwner ? (
-            <Link to={`/studio/artworks/${a.id}/edit`} className="btn btn--outline btn--block">
-              Sửa tác phẩm
-            </Link>
-          ) : a.listingType === 'for_sale' && !sold ? (
-            <>
+          <div className="buy-card" data-tone={status.tone}>
+            <div className="buy-card__head">
+              <span className="buy-card__price" data-sold={sold || undefined}>
+                {priceLabel(a)}
+              </span>
+              <span className="buy-card__status">{status.label}</span>
+            </div>
+            {a.listingType === 'sold' && a.saleRecord?.soldPrice && (
+              <p className="field__hint">
+                Đã bán {formatVnd(a.saleRecord.soldPrice)} ₫
+                {a.saleRecord.soldAt &&
+                  ` · ${new Date(a.saleRecord.soldAt).toLocaleDateString('vi-VN')}`}
+              </p>
+            )}
+            {isOwner ? (
+              <Link to={`/studio/artworks/${a.id}/edit`} className="btn btn--outline btn--block">
+                Sửa tác phẩm
+              </Link>
+            ) : a.listingType === 'for_sale' && !sold && a.price ? (
+              <BuyBox
+                item={{
+                  artworkId: a.id,
+                  title: a.title,
+                  coverImageUrl: a.coverImage?.url ?? null,
+                  unitPrice: a.price,
+                  sellerName: a.seller?.displayName ?? null,
+                }}
+                available={a.quantityAvailable}
+                signedIn={Boolean(user)}
+              />
+            ) : a.listingType === 'inquire' ? (
               <button
                 type="button"
-                className="btn btn--primary btn--block"
+                className="btn btn--dark btn--block"
                 disabled
                 title="Sắp ra mắt"
               >
-                Mua ngay
+                Hỏi giá nghệ sĩ
               </button>
-              <p className="field__hint">
-                Thanh toán qua PayOS sẽ có ở bản tiếp theo.
-                {a.quantityTotal > 1 && ` Còn ${a.quantityAvailable}/${a.quantityTotal} bản.`}
-              </p>
-            </>
-          ) : a.listingType === 'inquire' ? (
-            <button type="button" className="btn btn--dark btn--block" disabled title="Sắp ra mắt">
-              Hỏi giá nghệ sĩ
-            </button>
-          ) : null}
+            ) : null}
+          </div>
+
+          {isPublic && (
+            <div className="artwork-social">
+              <LikeButton
+                targetType="artwork"
+                targetId={a.id}
+                initial={reaction ?? { liked: false, count: a.likeCount ?? 0 }}
+              />
+              <button
+                type="button"
+                className="like-btn like-btn--md"
+                aria-label={`Xem bình luận (${commentCount})`}
+                onClick={() => setComments(true)}
+              >
+                <Icon name="comment" size={20} />
+                <span>{compactCount(commentCount)} bình luận</span>
+              </button>
+            </div>
+          )}
 
           {a.description && <p className="artwork-info__desc">{a.description}</p>}
 
@@ -228,8 +274,14 @@ export function ArtworkPage() {
         </aside>
       </div>
 
-      {(a.status === 'published' || a.status === 'sold_out') && (
-        <CommentThread targetType="artwork" targetId={a.id} totalCount={a.commentCount} />
+      {comments && (
+        <CommentsDialog
+          targetType="artwork"
+          targetId={a.id}
+          title={a.title}
+          totalCount={commentCount}
+          onClose={() => setComments(false)}
+        />
       )}
 
       {more.length > 0 && a.seller && (

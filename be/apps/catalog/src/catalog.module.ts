@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { ArtworksModule } from './artworks/artworks.module';
 import { catalogEnvSchema } from './config/catalog-env';
 import { FoldersModule } from './folders/folders.module';
+import { ReservationsModule } from './reservations/reservations.module';
 import { SellersModule } from './sellers/sellers.module';
 import { SocialCountsModule } from './social/social-counts.module';
 import { TagsModule } from './tags/tags.module';
@@ -35,6 +36,7 @@ import { UploadsModule } from './uploads/uploads.module';
     UploadsModule,
     SellersModule,
     SocialCountsModule,
+    ReservationsModule,
   ],
 })
 export class CatalogModule {}

@@ -41,7 +41,7 @@ export function AuthLayout({
                     background: 'var(--c-green)',
                     color: 'var(--c-text)',
                     fontWeight: 600,
-                    fontSize: 15,
+                    fontSize: 16,
                   }}
                 >
                   Cộng đồng nghệ thuật Việt
@@ -84,7 +84,7 @@ export function AuthLayout({
                 ))}
               </ul>
             </div>
-            <p style={{ fontSize: 13, color: 'var(--c-text-3)' }}>
+            <p style={{ fontSize: 12, color: 'var(--c-text-3)' }}>
               Bạn sẽ chọn vai trò (nhà sưu tầm hoặc nghệ sĩ) ngay sau khi đăng ký.
             </p>
           </>

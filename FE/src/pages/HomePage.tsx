@@ -3,7 +3,7 @@ import { useAuth } from '../auth/auth-context';
 import { DiscoverPage } from '../discover/DiscoverPage';
 import { ApiError } from '../lib/api';
 import { OnboardingModal } from '../onboarding/OnboardingModal';
-import { AppLayout } from '../studio/StudioLayout';
+import { SiteLayout } from '../studio/StudioLayout';
 
 /** Trang chính sau đăng nhập = Khám phá (+ nhắc xác minh email, popup onboarding lần đầu). */
 export function HomePage() {
@@ -23,7 +23,7 @@ export function HomePage() {
 
   return (
     <>
-      <AppLayout wide>
+      <SiteLayout>
         <div aria-hidden={!user.onboardingCompleted || undefined}>
           {!user.emailVerified && (
             <div className="banner banner--inline" role="status">
@@ -43,7 +43,7 @@ export function HomePage() {
           )}
           <DiscoverPage />
         </div>
-      </AppLayout>
+      </SiteLayout>
       {!user.onboardingCompleted && <OnboardingModal user={user} />}
     </>
   );

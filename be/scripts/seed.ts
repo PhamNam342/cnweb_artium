@@ -12,6 +12,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { config } from 'dotenv';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { syncCommerceProjections } from './commerce-sync';
 import { syncSocialProjections } from './social-sync';
 
 config({ path: join(__dirname, '..', '.env'), quiet: true });
@@ -636,6 +637,130 @@ async function seedCatalog(
   return { withImages, published, drafts };
 }
 
+const IMG_FULL = 'c_limit,w_2400,f_auto,q_auto';
+const IMG_THUMB = 'c_fill,w_400,h_400,g_auto,f_auto,q_auto';
+
+/**
+ * Moment mẫu (ảnh) cho nghệ sĩ, dùng lại ảnh tác phẩm mẫu đã có trên Cloudinary.
+ * media_public_id là id giả (seed/...) để xóa moment mẫu KHÔNG xóa nhầm ảnh của tác phẩm.
+ * Không seed video (cần upload thật).
+ */
+async function seedMoments(
+  catalog: DataSource,
+  social: QueryRunner,
+): Promise<void> {
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+  await social.query(
+    `DELETE FROM moments WHERE id::text LIKE '00000000-0000-4000-b%'`,
+  );
+  const covers = (await catalog.query(
+    `SELECT a.id, a.seller_id, i.public_id, i.version
+       FROM artworks a
+       JOIN LATERAL (SELECT public_id, version FROM artwork_images
+                      WHERE artwork_id = a.id ORDER BY position LIMIT 1) i ON true
+      WHERE a.seller_id = ANY($1) AND a.status IN ('published', 'sold_out') AND a.deleted_at IS NULL
+      ORDER BY a.created_at`,
+    [[U.lan, U.minh]],
+  )) as { id: string; seller_id: string; public_id: string; version: number }[];
+  if (!cloud || covers.length === 0) {
+    console.log(
+      '  Bỏ qua moment mẫu: chưa có tác phẩm công khai kèm ảnh (cần CLOUDINARY_*).',
+    );
+    return;
+  }
+  const lan = covers.filter((c) => c.seller_id === U.lan);
+  const minh = covers.filter((c) => c.seller_id === U.minh);
+  const url = (c: { public_id: string; version: number }, t: string) =>
+    `https://res.cloudinary.com/${cloud}/image/upload/${t}/v${c.version}/${c.public_id}`;
+  const H = 3600 * 1000;
+  const now = Date.now();
+  const plan = [
+    {
+      user: U.lan,
+      cover: lan[0],
+      caption: 'Buổi chiều trong xưởng vẽ',
+      ago: 2 * H,
+      attach: true,
+    },
+    {
+      user: U.lan,
+      cover: lan[1],
+      caption: 'Chuẩn bị cho triển lãm tháng sau',
+      ago: 0.5 * H,
+      attach: false,
+    },
+    {
+      user: U.lan,
+      cover: lan[2],
+      caption: 'Moment cũ (đã hết hạn)',
+      ago: 30 * H,
+      attach: false,
+    },
+    {
+      user: U.minh,
+      cover: minh[0],
+      caption: 'Phác thảo mới',
+      ago: 5 * H,
+      attach: true,
+    },
+  ].filter((p) => p.cover);
+
+  for (const [i, p] of plan.entries()) {
+    const id = seedUuid('b', i + 1);
+    const created = new Date(now - p.ago);
+    await social.query(
+      `INSERT INTO moments (id, user_id, caption, media_url, media_public_id, media_type, thumbnail_url,
+                            expires_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, 'image', $6, $7, $8)`,
+      [
+        id,
+        p.user,
+        p.caption,
+        url(p.cover, IMG_FULL),
+        `seed/moments/${id}`,
+        url(p.cover, IMG_THUMB),
+        new Date(created.getTime() + 24 * H),
+        created,
+      ],
+    );
+    if (p.attach) {
+      await social.query(
+        `INSERT INTO moment_artworks (moment_id, artwork_id, display_order) VALUES ($1, $2, 0)`,
+        [id, p.cover.id],
+      );
+    }
+  }
+  const expired = plan.filter((p) => p.ago >= 24 * H).length;
+  console.log(`  ${plan.length} moment mẫu (${expired} đã hết hạn)`);
+}
+
+/** Commerce có thể chưa được migrate — không làm hỏng cả seed. */
+async function syncCommerce(
+  identity: DataSource,
+  catalog: DataSource,
+): Promise<void> {
+  const url = process.env.COMMERCE_DATABASE_URL;
+  if (!url) {
+    console.log('  ⚠ Bỏ qua: chưa có COMMERCE_DATABASE_URL trong be/.env');
+    return;
+  }
+  const ds = await new DataSource({ type: 'postgres', url }).initialize();
+  const qr = ds.createQueryRunner();
+  try {
+    const r = await syncCommerceProjections(identity, catalog, qr);
+    console.log(
+      `  ${r.sellers} nghệ sĩ, ${r.artworks} tác phẩm (${r.purchasable} đang mở bán)`,
+    );
+  } catch (e) {
+    console.log(
+      `  ⚠ Không đồng bộ được commerce (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await qr.release();
+    await ds.destroy();
+  }
+}
+
 /** Social có thể chưa được migrate (DB khác / chưa chạy) — không làm hỏng cả seed. */
 async function syncSocial(
   identity: DataSource,
@@ -653,6 +778,7 @@ async function syncSocial(
     console.log(
       `  ${s.users} người dùng, ${s.artworks} tác phẩm (${s.publicArtworks} công khai)`,
     );
+    await seedMoments(catalog, social);
   } catch (e) {
     console.log(
       `  ⚠ Không đồng bộ được social (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
@@ -761,6 +887,53 @@ async function seedComments(catalogDs: DataSource): Promise<void> {
   }
 }
 /**
+ * Lượt tym mẫu: mỗi tác phẩm đã đăng có 0–4 lượt từ các tài khoản mẫu (không tính chủ tác phẩm).
+ * Ghi thẳng social_db, rồi cập nhật artworks.like_count ở catalog_db cho khớp.
+ */
+async function seedReactions(catalogDs: DataSource): Promise<void> {
+  const url = process.env.SOCIAL_DATABASE_URL;
+  if (!url) return;
+  const works = await catalogDs.query<{ id: string; seller_id: string }[]>(
+    `SELECT id, seller_id FROM artworks
+      WHERE status IN ('published', 'sold_out') AND id::text LIKE '00000000-0000-4000-9000-%'
+      ORDER BY id`,
+  );
+  const fans = [U.collector, U.minh, U.gallery, U.newbie, U.lan];
+  const socialDs = await new DataSource({ type: 'postgres', url }).initialize();
+  try {
+    let total = 0;
+    for (const [i, w] of works.entries()) {
+      const likers = fans
+        .filter((u) => u !== w.seller_id)
+        .slice(0, (i * 3) % 5);
+      await socialDs.query(
+        `DELETE FROM reactions WHERE target_type = 'artwork' AND target_id = $1`,
+        [w.id],
+      );
+      for (const u of likers) {
+        await socialDs.query(
+          `INSERT INTO reactions (user_id, target_type, target_id, target_owner_id)
+           VALUES ($1, 'artwork', $2, $3)`,
+          [u, w.id, w.seller_id],
+        );
+      }
+      await catalogDs.query(
+        `UPDATE artworks SET like_count = $2 WHERE id = $1`,
+        [w.id, likers.length],
+      );
+      total += likers.length;
+    }
+    console.log(`  ${total} lượt tym trên ${works.length} tác phẩm`);
+  } catch (e) {
+    console.log(
+      `  ⚠ Không tạo được lượt tym mẫu (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await socialDs.destroy();
+  }
+}
+
+/**
  * Quan hệ theo dõi mẫu: buyer@artium.vn theo dõi lan.nguyen và minh.tran;
  * hai nghệ sĩ theo dõi lẫn nhau.
  */
@@ -834,6 +1007,10 @@ async function main(): Promise<void> {
     await seedComments(catalogDs);
     console.log('▶ social: theo dõi mẫu');
     await seedFollows();
+    console.log('▶ social: lượt tym mẫu');
+    await seedReactions(catalogDs);
+    console.log('▶ commerce: đồng bộ tác phẩm + nghệ sĩ cho giỏ hàng');
+    await syncCommerce(identityDs, catalogDs);
 
     console.log(`\n✔ Xong. Mật khẩu mọi tài khoản: ${SEED_PASSWORD}\n`);
     console.table(

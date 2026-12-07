@@ -2,7 +2,7 @@
 
 > **File này được SINH TỰ ĐỘNG** từ `docs/database/tools/schema_spec.py` cùng với `artium_database_erd.drawio`. Đừng sửa tay — sửa spec rồi chạy `python3 docs/database/tools/generate.py`.
 
-Tổng cộng **5 service có database**, **57 bảng nghiệp vụ** (+ `outbox`, `inbox` trong mỗi database).
+Tổng cộng **5 service có database**, **59 bảng nghiệp vụ** (+ `outbox`, `inbox` trong mỗi database).
 
 ## 1. Quy ước
 
@@ -43,7 +43,7 @@ Tổng cộng **5 service có database**, **57 bảng nghiệp vụ** (+ `outbox
 | gateway | 3000 | — | — (định tuyến HTTP, không có DB) |
 | identity | 3001 | `identity_db` | `users`, `oauth_accounts`, `refresh_tokens`, `user_tokens`, `seller_profiles`, `seller_websites` |
 | catalog | 3002 | `catalog_db` | `artworks`, `artwork_images`, `artwork_folders`, `tags`, `artwork_tags`, `artwork_reservations`, `seller_summaries` |
-| commerce | 3003 | `commerce_db` | `carts`, `cart_items`, `promotions`, `promotion_redemptions`, `orders`, `seller_orders`, `order_items`, `payments`, `payment_webhook_events`, `refunds`, `seller_payout_accounts`, `payouts`, `payout_items`, `invoices`, `invoice_items` |
+| commerce | 3003 | `commerce_db` | `artwork_summaries`, `seller_summaries`, `carts`, `cart_items`, `promotions`, `promotion_redemptions`, `orders`, `seller_orders`, `order_items`, `payments`, `payment_webhook_events`, `refunds`, `seller_payout_accounts`, `payouts`, `payout_items`, `invoices`, `invoice_items` |
 | social | 3004 | `social_db` | `follows`, `reactions`, `comments`, `moments`, `moment_artworks`, `moodboards`, `moodboard_artworks`, `moodboard_collaborators`, `reviews`, `events`, `event_registrations`, `event_artworks`, `conversations`, `conversation_participants`, `messages`, `notifications`, `email_deliveries`, `notification_preferences`, `user_summaries`, `artwork_summaries` |
 | crm | 3005 | `crm_db` | `contacts`, `segments`, `segment_members`, `email_campaigns`, `campaign_segments`, `campaign_recipients`, `private_views`, `private_view_artworks`, `private_view_invitees` |
 
@@ -53,7 +53,7 @@ Tổng cộng **5 service có database**, **57 bảng nghiệp vụ** (+ `outbox
 | --- | --- |
 | `/api/auth, /api/users, /api/sellers` | identity :3001 |
 | `/api/artworks, /api/folders, /api/tags, /api/uploads` | catalog :3002 |
-| `/api/cart, /api/orders, /api/payments, /api/promotions, /api/invoices, /api/payouts, /api/webhooks/payos` | commerce :3003 |
+| `/api/cart, /api/orders, /api/seller-orders, /api/payments, /api/promotions, /api/invoices, /api/payouts, /api/webhooks/payos, /api/webhooks/vnpay` | commerce :3003 |
 | `/api/follows, /api/reactions, /api/comments, /api/moments, /api/moodboards, /api/reviews, /api/events, /api/conversations, /api/notifications` | social :3004 |
 | `/api/crm` | crm :3005 |
 
@@ -326,7 +326,35 @@ PROJECTION từ identity (event seller_profile.upserted) để hiển thị tên
 
 ## 6. Commerce Service — `commerce_db`
 
-Giỏ hàng, đơn hàng (tách theo seller), khuyến mãi, thanh toán PayOS, hóa đơn, chi trả seller.
+Giỏ hàng, đơn hàng (tách theo seller), khuyến mãi, thanh toán PayOS / VNPay, hóa đơn, chi trả seller.
+
+### `artwork_summaries`
+
+PROJECTION từ catalog (catalog.artwork.*): giá, tồn kho, trạng thái để hiển thị giỏ hàng và kiểm tra trước khi đặt. Quyết định cuối cùng vẫn ở catalog (giữ hàng khi đặt).
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `artwork_id` | `uuid` | PK, REF → `catalog.artworks` |  |
+| `seller_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
+| `title` | `varchar(100)` | NOT NULL |  |
+| `cover_image_url` | `varchar(1024)` | NULL |  |
+| `listing_type` | `varchar(20)` | NOT NULL | for_sale \| inquire \| display_only \| sold |
+| `status` | `varchar(20)` | NOT NULL | draft \| published \| sold_out \| archived |
+| `price` | `bigint` | NULL |  |
+| `quantity_available` | `int` | NOT NULL |  |
+| `updated_at` | `timestamptz` | NOT NULL |  |
+
+### `seller_summaries`
+
+PROJECTION từ identity (seller_profile.upserted): tên nghệ sĩ để nhóm giỏ hàng / đơn hàng.
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `seller_id` | `uuid` | PK, REF → `identity.users` |  |
+| `display_name` | `varchar(255)` | NOT NULL |  |
+| `slug` | `varchar(120)` | NULL |  |
+| `avatar_url` | `varchar(1024)` | NULL |  |
+| `updated_at` | `timestamptz` | NOT NULL |  |
 
 ### `carts`
 
@@ -468,21 +496,22 @@ Snapshot tác phẩm tại thời điểm mua (bất biến).
 
 ### `payments`
 
-Một lần tạo payment link PayOS cho order HOẶC invoice (đúng 1 trong 2). payos_order_code là số nguyên PayOS yêu cầu, dùng làm khóa idempotency.
+Một lần thanh toán (PayOS / VNPay / giả lập) cho order HOẶC invoice (đúng 1 trong 2). order_code lấy từ sequence: orderCode của PayOS, vnp_TxnRef của VNPay; dùng làm khóa idempotency. VNPay thất bại (sai OTP, thiếu số dư...) => payment failed và tạo lần thanh toán mới cho cùng đơn.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
 | `order_id` | `uuid` | FK → `orders.id` (RESTRICT), NULL |  |
 | `invoice_id` | `uuid` | FK → `invoices.id` (RESTRICT), NULL |  |
-| `payos_order_code` | `bigint` | UNIQUE, NOT NULL |  |
-| `payos_payment_link_id` | `varchar(64)` | UNIQUE, NULL |  |
+| `provider` | `payment_provider` | NOT NULL | payos \| vnpay \| mock |
+| `order_code` | `bigint` | UNIQUE, NOT NULL |  |
+| `payos_payment_link_id` | `varchar(64)` | UNIQUE, NULL | chỉ PayOS |
 | `checkout_url` | `varchar(1024)` | NULL |  |
 | `qr_code` | `text` | NULL |  |
 | `amount` | `bigint` | NOT NULL |  |
-| `description` | `varchar(25)` | NOT NULL | PayOS giới hạn 25 ký tự |
+| `description` | `varchar(25)` | NOT NULL | nội dung CK, PayOS giới hạn 25 ký tự |
 | `status` | `payment_status` | NOT NULL, DEFAULT `'pending'` | pending \| paid \| cancelled \| expired \| failed |
-| `transaction_reference` | `varchar(64)` | NULL | mã tham chiếu ngân hàng từ webhook |
+| `transaction_reference` | `varchar(64)` | NULL | mã tham chiếu ngân hàng (PayOS) / vnp_TransactionNo (VNPay) |
 | `paid_at` | `timestamptz` | NULL |  |
 | `expires_at` | `timestamptz` | NOT NULL |  |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
@@ -494,20 +523,21 @@ Một lần tạo payment link PayOS cho order HOẶC invoice (đúng 1 trong 2)
 
 ### `payment_webhook_events`
 
-Log mọi webhook PayOS (đã verify chữ ký) để audit và xử lý idempotent.
+Log mọi thông báo kết quả đã verify chữ ký (webhook PayOS, IPN / return VNPay) để audit và xử lý idempotent.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
-| `payos_order_code` | `bigint` | NOT NULL |  |
-| `payload_hash` | `char(64)` | UNIQUE, NOT NULL | SHA-256 body, chống xử lý trùng |
+| `provider` | `payment_provider` | NOT NULL | payos \| vnpay |
+| `order_code` | `bigint` | NOT NULL |  |
+| `payload_hash` | `char(64)` | UNIQUE, NOT NULL | SHA-256 nội dung, chống xử lý trùng |
 | `payload` | `jsonb` | NOT NULL |  |
 | `status` | `webhook_status` | NOT NULL, DEFAULT `'received'` | received \| processed \| ignored \| failed |
 | `error` | `text` | NULL |  |
 | `received_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 | `processed_at` | `timestamptz` | NULL |  |
 
-- **Index:** `(payos_order_code)`
+- **Index:** `(order_code)`
 
 ### `refunds`
 
@@ -673,17 +703,19 @@ Comment DUY NHẤT cho mọi đối tượng, hỗ trợ reply 1 cấp qua paren
 
 ### `moments`
 
-Bài đăng ngắn dạng story. Lượt xem đếm ở Redis, định kỳ ghi vào view_count.
+Bài đăng ngắn dạng story: 1 ảnh hoặc 1 video ≤ 60 giây, hiển thị trong feed 24 giờ (MOMENT_TTL_HOURS), sau đó chỉ chủ xem lại. Lượt xem chống trùng bằng Redis (issue 05).
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
 | `user_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
-| `caption` | `text` | NULL |  |
+| `caption` | `varchar(500)` | NULL |  |
 | `media_url` | `varchar(1024)` | NOT NULL |  |
-| `media_type` | `media_type` | NOT NULL | image \| video |
-| `thumbnail_url` | `varchar(1024)` | NULL |  |
-| `expires_at` | `timestamptz` | NULL | NULL = không hết hạn |
+| `media_public_id` | `varchar(255)` | NOT NULL | public_id trên Cloudinary, để xóa file khi xóa moment |
+| `media_type` | `moment_media_type` | NOT NULL | image \| video |
+| `thumbnail_url` | `varchar(1024)` | NOT NULL | ảnh: bản thu nhỏ; video: khung hình đầu |
+| `duration_sec` | `numeric(5,2)` | NULL | chỉ video |
+| `expires_at` | `timestamptz` | NOT NULL | = created_at + 24 giờ |
 | `is_archived` | `boolean` | NOT NULL, DEFAULT `false` |  |
 | `view_count` | `int` | NOT NULL, DEFAULT `0` |  |
 | `reaction_count` | `int` | NOT NULL, DEFAULT `0` |  |
@@ -691,16 +723,17 @@ Bài đăng ngắn dạng story. Lượt xem đếm ở Redis, định kỳ ghi 
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
 - **Index:** `(user_id, created_at)`
+- **Index:** `(expires_at) WHERE NOT is_archived`
 
 ### `moment_artworks`
 
-Tác phẩm được gắn trong moment.
+Tác phẩm (của chính người đăng, đang công khai) được gắn trong moment, tối đa 5.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | `moment_id` | `uuid` | PK, FK → `moments.id` (CASCADE) |  |
 | `artwork_id` | `uuid` | PK, REF → `catalog.artworks` |  |
-| `display_order` | `int` | NOT NULL, DEFAULT `0` |  |
+| `display_order` | `smallint` | NOT NULL |  |
 
 - **PK kép:** `(moment_id, artwork_id)`
 
@@ -1181,9 +1214,9 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 | `identity.user.updated` | identity | social, catalog (cập nhật projection) |
 | `identity.email_verification.requested` | identity | identity.mailer (gửi email xác minh qua SMTP; sau này chuyển sang social) |
 | `identity.password_reset.requested` | identity | identity.mailer (gửi email đặt lại mật khẩu qua SMTP; sau này chuyển sang social) |
-| `identity.seller_profile.upserted` | identity | catalog (seller_summaries), social (user_summaries) |
-| `catalog.artwork.published / updated / archived` | catalog | social (artwork_summaries), commerce (vô hiệu giỏ hàng nếu ngừng bán) |
-| `catalog.reservation.failed` | catalog | commerce (hủy đơn vì hết hàng) |
+| `identity.seller_profile.upserted` | identity | catalog (seller_summaries), social (user_summaries), commerce (seller_summaries) |
+| `catalog.artwork.published / updated / archived` | catalog | social (artwork_summaries), commerce (artwork_summaries: giá, tồn kho cho giỏ hàng) |
+| `catalog.reservation.succeeded / failed` | catalog | commerce (giữ được hàng => tạo link thanh toán PayOS / VNPay; không giữ được => hủy đơn kèm lý do) |
 | `commerce.order.created` | commerce | catalog (tạo reservation) |
 | `commerce.order.paid` | commerce | catalog (confirm reservation), crm (cập nhật contact), social (thông báo seller + buyer) |
 | `commerce.order.cancelled` | commerce | catalog (release reservation), social (thông báo) |
@@ -1208,12 +1241,13 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 | `event_visibility` | public \| invite_only |
 | `invoice_status` | draft \| sent \| paid \| cancelled |
 | `listing_type` | for_sale \| inquire \| display_only \| sold |
-| `media_type` | image \| video |
 | `message_type` | text \| image \| file \| artwork_share \| system |
+| `moment_media_type` | image \| video |
 | `oauth_provider` | google |
 | `order_status` | pending_payment \| paid \| completed \| cancelled \| refunded |
 | `outbox_status` | pending \| published \| failed |
 | `participant_role` | member \| admin |
+| `payment_provider` | payos \| vnpay \| mock |
 | `payment_status` | pending \| paid \| cancelled \| expired \| failed |
 | `payout_status` | pending \| processing \| paid \| failed |
 | `private_view_status` | active \| expired \| revoked |

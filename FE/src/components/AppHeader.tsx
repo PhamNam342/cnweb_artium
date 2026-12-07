@@ -1,43 +1,54 @@
-import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
+import { useCartCount } from '../commerce/cart-store';
+import { Icon } from './Icon';
 import { UserMenu } from './UserMenu';
 
-/** Thanh trên cùng của các trang sau đăng nhập. Ô tìm kiếm dẫn tới trang Khám phá. */
+/**
+ * Thanh trên cùng của các trang sau đăng nhập (Figma top nav): logo + "Khám phá", "Moments";
+ * bên phải nút đăng tác phẩm (nghệ sĩ), nút ＋ đăng moment, giỏ hàng, menu tài khoản.
+ * Ô tìm kiếm nằm trong thanh tab của trang Khám phá (theo ghi chú Figma: bỏ search ở top nav).
+ */
 export function AppHeader() {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
+  const cartCount = useCartCount();
   if (!user) return null;
   return (
     <header className="app-header">
-      <Link to="/home" className="logo" style={{ fontSize: 22 }}>
-        ARTIUM
-      </Link>
-      <form
-        className="app-header__search-form"
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          navigate(q.trim() ? `/home?q=${encodeURIComponent(q.trim())}` : '/home');
-        }}
-      >
-        <input
-          className="app-header__search"
-          type="search"
-          placeholder="Tìm tác phẩm, nghệ sĩ…"
-          aria-label="Tìm kiếm"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </form>
+      <div className="app-header__left">
+        <Link to="/home" className="logo" style={{ fontSize: 24 }}>
+          ARTIUM
+        </Link>
+        <nav className="app-header__nav" aria-label="Điều hướng chính">
+          <NavLink to="/home" end className="app-header__link">
+            Khám phá
+          </NavLink>
+          <NavLink to="/moments" end className="app-header__link">
+            Moments
+          </NavLink>
+        </nav>
+      </div>
       <div className="app-header__user">
         {user.role === 'seller' && (
           <Link to="/studio/artworks/new" className="btn btn--primary btn--sm app-header__cta">
-            + Đăng tác phẩm
+            <Icon name="plus" size={16} />
+            Đăng tác phẩm
           </Link>
         )}
+        <Link
+          to="/moments"
+          className="app-header__plus"
+          aria-label="Đăng moment"
+          title="Đăng moment"
+        >
+          <Icon name="plus" size={16} strokeWidth={2.6} />
+        </Link>
+        <Link to="/cart" className="cart-link" aria-label={`Giỏ hàng (${cartCount} tác phẩm)`}>
+          <Icon name="cart" size={22} />
+          {cartCount > 0 && (
+            <span className="cart-link__count">{cartCount > 99 ? '99+' : cartCount}</span>
+          )}
+        </Link>
         <UserMenu />
       </div>
     </header>

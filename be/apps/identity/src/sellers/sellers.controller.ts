@@ -17,12 +17,19 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   CreateSellerProfileDto,
   ReplaceWebsitesDto,
+  SellerListQueryDto,
   SetVerificationDto,
   SlugAvailabilityResponse,
   SlugQueryDto,
   UpdateSellerProfileDto,
 } from './dto/seller.dto';
-import { SellerProfileResponse, toSellerResponse } from './seller.mapper';
+import type { Page } from '@app/common';
+import {
+  SellerCardResponse,
+  SellerProfileResponse,
+  toSellerCard,
+  toSellerResponse,
+} from './seller.mapper';
 import { SellersService } from './sellers.service';
 
 @ApiTags('sellers')
@@ -91,6 +98,16 @@ export class SellersController {
       await this.sellers.setVerification(id, dto.status),
       false,
     );
+  }
+
+  /** Danh sách nghệ sĩ / gallery công khai: ?q=&location=&profileType=&page=&pageSize= */
+  @Public()
+  @Get()
+  async list(
+    @Query() q: SellerListQueryDto,
+  ): Promise<Page<SellerCardResponse>> {
+    const page = await this.sellers.list(q);
+    return { ...page, items: page.items.map(toSellerCard) };
   }
 
   /** Kiểm tra slug còn trống, hoặc gợi ý slug từ tên: ?slug=abc hoặc ?name=Phòng Tranh A */

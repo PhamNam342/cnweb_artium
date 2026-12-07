@@ -1,4 +1,4 @@
-import { slugify, UserRole } from '@app/common';
+import { Page, slugify, toPage, UserRole } from '@app/common';
 import { OutboxService } from '@app/database';
 import {
   BadRequestException,
@@ -14,6 +14,7 @@ import { User } from '../users/entities/user.entity';
 import {
   CreateSellerProfileDto,
   ReplaceWebsitesDto,
+  SellerListQueryDto,
   SellerWebsiteDto,
   UpdateSellerProfileDto,
 } from './dto/seller.dto';
@@ -22,6 +23,9 @@ import {
   SellerVerificationStatus,
 } from './entities/seller-profile.entity';
 import { SellerWebsite } from './entities/seller-website.entity';
+
+/** Thoát ký tự đặc biệt của LIKE. */
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 const RESERVED_SLUGS = new Set([
   'me',
@@ -231,6 +235,37 @@ export class SellersService {
     });
     if (!profile) throw new NotFoundException('Bạn chưa có hồ sơ người bán');
     return profile;
+  }
+
+  /** Danh sách công khai: nổi bật, đã xác minh lên trước, rồi mới nhất. Chỉ tài khoản còn hoạt động. */
+  async list(q: SellerListQueryDto): Promise<Page<SellerProfile>> {
+    const qb = this.profiles
+      .createQueryBuilder('p')
+      .innerJoin('p.user', 'u', "u.status = 'active' AND u.deleted_at IS NULL");
+    if (q.q) {
+      qb.andWhere('(p.display_name ILIKE :q OR p.slug ILIKE :q)', {
+        q: `%${escapeLike(q.q)}%`,
+      });
+    }
+    if (q.location) {
+      qb.andWhere('p.location ILIKE :loc', {
+        loc: `%${escapeLike(q.location)}%`,
+      });
+    }
+    if (q.profileType)
+      qb.andWhere('p.profile_type = :pt', { pt: q.profileType });
+    const [rows, total] = await qb
+      .orderBy('p.isFeatured', 'DESC')
+      .addOrderBy(
+        `CASE WHEN p.verification_status = 'verified' THEN 0 ELSE 1 END`,
+        'ASC',
+      )
+      .addOrderBy('p.createdAt', 'DESC')
+      .addOrderBy('p.id', 'ASC')
+      .offset((q.page - 1) * q.pageSize)
+      .limit(q.pageSize)
+      .getManyAndCount();
+    return toPage(rows, total, q);
   }
 
   async getBySlug(slug: string): Promise<SellerProfile> {

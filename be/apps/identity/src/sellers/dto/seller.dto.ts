@@ -1,5 +1,6 @@
+import { PageQueryDto } from '@app/common';
 import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsBoolean,
@@ -140,4 +141,29 @@ export class SlugAvailabilityResponse {
   slug!: string;
   available!: boolean;
   reason?: string;
+}
+
+/** Danh sách nghệ sĩ / gallery công khai (trang Khám phá → Nghệ sĩ, Gần bạn). */
+export class SellerListQueryDto extends PageQueryDto {
+  /** Tìm theo tên hiển thị hoặc slug. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  /** Lọc theo địa điểm (chứa chuỗi, không phân biệt hoa thường), VD: Hà Nội. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(100)
+  location?: string;
+
+  @IsOptional()
+  @IsEnum(SellerProfileType)
+  profileType?: SellerProfileType;
 }

@@ -14,10 +14,11 @@ const CONSUMER = 'catalog.social-counts';
 /**
  * Cập nhật số đếm của tác phẩm từ event social.*.changed.
  * Event mang số đếm mới nhất (không phải +1/-1) nên nhận trùng hoặc sai thứ tự vẫn đúng.
+ * - social.reaction.changed (issue 01): artworks.like_count.
  * - social.comment.changed (issue 02): artworks.comment_count.
- * Khi thêm social.reaction.changed (issue 01) chỉ cần thêm routing key + cột like_count vào COLUMN_BY_EVENT.
  */
-const COLUMN_BY_EVENT: Record<string, 'comment_count'> = {
+const COLUMN_BY_EVENT: Record<string, 'like_count' | 'comment_count'> = {
+  [SocialEvents.ReactionChanged]: 'like_count',
   [SocialEvents.CommentChanged]: 'comment_count',
 };
 

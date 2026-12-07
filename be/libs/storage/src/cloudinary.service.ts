@@ -17,6 +17,24 @@ export const ALLOWED_IMAGE_FORMATS = [
   'heic',
 ];
 
+/** Định dạng video cho phép (moments). */
+export const ALLOWED_VIDEO_FORMATS = ['mp4', 'mov', 'webm'];
+
+/** Loại tài nguyên Cloudinary: ảnh và video dùng endpoint, URL và API xóa khác nhau. */
+export type MediaResourceType = 'image' | 'video';
+
+/** Thông tin thật của file đã upload, đọc từ Admin API (không tin số liệu trình duyệt gửi lên). */
+export interface MediaResourceInfo {
+  publicId: string;
+  version: number;
+  format: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  /** Giây — chỉ có với video. */
+  duration: number | null;
+}
+
 export interface SignedUpload {
   publicId: string;
   timestamp: number;
@@ -24,6 +42,7 @@ export interface SignedUpload {
 }
 
 export interface UploadTicket {
+  resourceType: MediaResourceType;
   cloudName: string;
   apiKey: string;
   uploadUrl: string;
@@ -42,6 +61,12 @@ const TRANSFORMS: Record<ImageVariant, string> = {
   /** Vuông 256px, ưu tiên khuôn mặt ở giữa */
   avatar: 'c_fill,w_256,h_256,g_face,f_auto,q_auto',
 };
+
+/** Số giây từ giá trị Cloudinary trả về (số hoặc chuỗi "3.04"); không đọc được => null. */
+function toSeconds(v: unknown): number | null {
+  const n = typeof v === 'string' ? Number.parseFloat(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 /**
  * Upload ảnh trực tiếp từ trình duyệt lên Cloudinary, backend chỉ ký tham số:
@@ -90,10 +115,20 @@ export class CloudinaryService {
     return `${this.rootFolder}/${kind}/${ownerId}`;
   }
 
-  createUploadTicket(folder: string, count: number): UploadTicket {
+  /**
+   * resourceType 'video' => uploadUrl là /video/upload và chỉ nhận ALLOWED_VIDEO_FORMATS.
+   * Cloudinary không cho ký giới hạn dung lượng / thời lượng: kiểm lại bằng getResource() sau khi upload.
+   */
+  createUploadTicket(
+    folder: string,
+    count: number,
+    resourceType: MediaResourceType = 'image',
+  ): UploadTicket {
     this.assertConfigured();
     const timestamp = Math.floor(Date.now() / 1000);
-    const allowedFormats = ALLOWED_IMAGE_FORMATS.join(',');
+    const allowedFormats = (
+      resourceType === 'video' ? ALLOWED_VIDEO_FORMATS : ALLOWED_IMAGE_FORMATS
+    ).join(',');
     const items = Array.from({ length: count }, () => {
       const publicId = `${folder}/${randomUUID()}`;
       const signature = cloudinary.utils.api_sign_request(
@@ -103,9 +138,10 @@ export class CloudinaryService {
       return { publicId, timestamp, signature };
     });
     return {
+      resourceType,
       cloudName: this.cloudName,
       apiKey: this.apiKey,
-      uploadUrl: `https://api.cloudinary.com/v1_1/${this.cloudName}/image/upload`,
+      uploadUrl: `https://api.cloudinary.com/v1_1/${this.cloudName}/${resourceType}/upload`,
       allowedFormats,
       expiresAt: new Date((timestamp + 3600) * 1000).toISOString(),
       items,
@@ -138,6 +174,61 @@ export class CloudinaryService {
     return `https://res.cloudinary.com/${this.cloudName}/image/upload/${TRANSFORMS[variant]}/v${version}/${publicId}`;
   }
 
+  /** Video đã tối ưu (chất lượng tự động), trả về dạng mp4 để mọi trình duyệt phát được. */
+  videoUrl(publicId: string, version: number): string {
+    return `https://res.cloudinary.com/${this.cloudName}/video/upload/q_auto/v${version}/${publicId}.mp4`;
+  }
+
+  /** Ảnh đại diện của video: khung hình đầu tiên, rộng tối đa 720px. */
+  videoThumbnailUrl(publicId: string, version: number): string {
+    return `https://res.cloudinary.com/${this.cloudName}/video/upload/so_0,c_limit,w_720,q_auto,f_jpg/v${version}/${publicId}.jpg`;
+  }
+
+  /**
+   * Đọc thông tin thật của file đã upload (dung lượng, định dạng, thời lượng video) qua Admin API.
+   * null = không tìm thấy trên Cloudinary.
+   */
+  async getResource(
+    publicId: string,
+    resourceType: MediaResourceType = 'image',
+  ): Promise<MediaResourceInfo | null> {
+    this.assertConfigured();
+    try {
+      // Admin API KHÔNG trả duration của video nếu không xin media_metadata
+      const r = (await cloudinary.api.resource(publicId, {
+        resource_type: resourceType,
+        ...(resourceType === 'video' ? { media_metadata: true } : {}),
+      })) as {
+        public_id: string;
+        version: number;
+        format: string;
+        bytes: number;
+        width?: number;
+        height?: number;
+        duration?: number | string;
+        video_metadata?: { format?: { duration?: number | string } };
+        media_metadata?: { Duration?: number | string };
+      };
+      return {
+        publicId: r.public_id,
+        version: r.version,
+        format: r.format,
+        bytes: r.bytes,
+        width: r.width ?? null,
+        height: r.height ?? null,
+        duration: toSeconds(
+          r.duration ??
+            r.video_metadata?.format?.duration ??
+            r.media_metadata?.Duration,
+        ),
+      };
+    } catch (err) {
+      const code = (err as { error?: { http_code?: number } }).error?.http_code;
+      if (code === 404) return null;
+      throw err;
+    }
+  }
+
   /**
    * Lấy public_id từ URL do imageUrl() sinh ra (chỉ URL thuộc cloud này).
    * Dùng khi DB chỉ lưu URL (VD: users.avatar_url) mà cần xóa ảnh cũ.
@@ -150,16 +241,25 @@ export class CloudinaryService {
     return m ? m[1] : null;
   }
 
-  /** Xóa ảnh khỏi Cloudinary — best effort (lỗi chỉ ghi log, không làm hỏng request). */
-  async destroy(publicIds: string[]): Promise<void> {
+  /**
+   * Xóa file khỏi Cloudinary — best effort (lỗi chỉ ghi log, không làm hỏng request).
+   * Phải truyền đúng resourceType: xóa video bằng 'image' sẽ không xóa được.
+   */
+  async destroy(
+    publicIds: string[],
+    resourceType: MediaResourceType = 'image',
+  ): Promise<void> {
     if (!this.configured || publicIds.length === 0) return;
     await Promise.all(
       publicIds.map(async (id) => {
         try {
-          await cloudinary.uploader.destroy(id, { invalidate: true });
+          await cloudinary.uploader.destroy(id, {
+            invalidate: true,
+            resource_type: resourceType,
+          });
         } catch (err) {
           this.logger.warn(
-            `Không xóa được ảnh ${id}: ${(err as Error).message}`,
+            `Không xóa được ${resourceType} ${id}: ${(err as Error).message}`,
           );
         }
       }),

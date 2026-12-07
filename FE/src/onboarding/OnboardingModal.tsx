@@ -482,15 +482,15 @@ export function OnboardingModal({ user }: { user: User }) {
                       <span className="preview-card__avatar">
                         {(displayName.trim()[0] ?? 'A').toUpperCase()}
                       </span>
-                      <span style={{ fontSize: 18, fontWeight: 600 }}>
+                      <span style={{ fontSize: 20, fontWeight: 600 }}>
                         {displayName.trim() || 'Tên hiển thị'}
                       </span>
-                      <span style={{ fontSize: 13, color: 'var(--c-text-2)' }}>
+                      <span style={{ fontSize: 14, color: 'var(--c-text-2)' }}>
                         artium.vn/{slug || 'ten-cua-ban'} ·{' '}
                         {SELLER_TYPES.find((t) => t.id === profileType)?.label}
                       </span>
                       {location && (
-                        <span style={{ fontSize: 13, color: 'var(--c-text-2)' }}>{location}</span>
+                        <span style={{ fontSize: 14, color: 'var(--c-text-2)' }}>{location}</span>
                       )}
                       <span className="badge">Chưa xác minh</span>
                     </div>
@@ -553,7 +553,7 @@ export function OnboardingModal({ user }: { user: User }) {
                   onClick={() => setShowBiz((v) => !v)}
                 >
                   <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span style={{ fontSize: 15, fontWeight: 600 }}>Thông tin kinh doanh</span>
+                    <span style={{ fontSize: 16, fontWeight: 600 }}>Thông tin kinh doanh</span>
                     <span className="field__hint">
                       Cần khi xuất hóa đơn hoặc nhận chi trả. Chỉ bạn nhìn thấy.
                     </span>

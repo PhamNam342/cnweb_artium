@@ -84,6 +84,21 @@ describe('Catalog social counts (e2e)', () => {
     expect(await commentCount()).toBe(4);
   });
 
+  it('social.reaction.changed đổi likeCount, không đụng commentCount', async () => {
+    await expect(
+      consumer.handle({
+        ...envelope('artwork', artworkId, 7),
+        type: SocialEvents.ReactionChanged,
+      }),
+    ).resolves.toBe(true);
+    const [row] = await ds.query<{ like_count: number }[]>(
+      `SELECT like_count FROM artworks WHERE id = $1`,
+      [artworkId],
+    );
+    expect(row.like_count).toBe(7);
+    expect(await commentCount()).toBe(4);
+  });
+
   it('bỏ qua đối tượng không phải tác phẩm', async () => {
     await expect(
       consumer.handle(envelope('moment', artworkId, 99)),

@@ -3,7 +3,14 @@ import { commentsMock } from './comments/comments.mock';
 import type { Comment, CommentTargetType } from './comments/types';
 import { followsMock } from './follows/follows.mock';
 import type { FollowActionResult, FollowStats } from './follows/types';
-import type { Page, UserSummary } from './types';
+import type {
+  CreateMomentBody,
+  Moment,
+  MomentMediaType,
+  MomentUploadTicket,
+  Page,
+  UserSummary,
+} from './types';
 
 /**
  * Client API của social service (gateway: /api/follows, /api/reactions, /api/comments, /api/moments).
@@ -17,7 +24,25 @@ import type { Page, UserSummary } from './types';
  */
 const MOCK = import.meta.env.VITE_SOCIAL_MOCK === 'true';
 
-export const reactionsApi = {};
+/** Đối tượng like ("tym") được: tác phẩm, moment, bình luận. */
+export type LikeTargetType = 'artwork' | 'moment' | 'comment';
+export interface ReactionState {
+  liked: boolean;
+  count: number;
+}
+
+export const reactionsApi = {
+  get: (type: LikeTargetType, id: string) => api<ReactionState>(`/reactions/${type}/${id}`),
+  like: (type: LikeTargetType, id: string) =>
+    api<ReactionState>(`/reactions/${type}/${id}`, { method: 'PUT' }),
+  unlike: (type: LikeTargetType, id: string) =>
+    api<ReactionState>(`/reactions/${type}/${id}`, { method: 'DELETE' }),
+  /** Nhiều đối tượng trong 1 request (thẻ trang Khám phá, feed). Tối đa 100 id. */
+  status: (type: LikeTargetType, ids: string[]) =>
+    api<Record<string, ReactionState>>('/reactions/status', {
+      body: { targetType: type, ids },
+    }),
+};
 
 export interface CommentListQuery {
   targetType: CommentTargetType;
@@ -78,4 +103,16 @@ const realFollowsApi = {
 
 export const followsApi: typeof realFollowsApi = MOCK ? followsMock : realFollowsApi;
 
-export const momentsApi = {};
+export const momentsApi = {
+  /** Vé upload 1 file thẳng lên Cloudinary (ảnh: /image/upload, video: /video/upload). */
+  uploadTicket: (mediaType: MomentMediaType) =>
+    api<MomentUploadTicket>('/moments/upload-ticket', { body: { mediaType } }),
+  create: (body: CreateMomentBody) => api<Moment>('/moments', { body }),
+  remove: (id: string) => api<void>(`/moments/${id}`, { method: 'DELETE' }),
+  /** Moment của tôi: đang hiển thị (còn hạn) hoặc đã hết hạn, mới nhất trước. */
+  listMine: (status: 'active' | 'expired', page = 1, signal?: AbortSignal) =>
+    api<Page<Moment>>('/moments/me', {
+      signal,
+      query: { status, page: String(page), pageSize: '24' },
+    }),
+};

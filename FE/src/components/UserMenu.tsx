@@ -6,7 +6,7 @@ import { Icon } from './Icon';
 
 const ROLE_LABEL = { collector: 'Nhà sưu tầm', seller: 'Nghệ sĩ', admin: 'Quản trị' } as const;
 
-/** Bấm vào tên/ảnh đại diện → menu: Hồ sơ, Kho tác phẩm (nghệ sĩ), Đăng xuất. */
+/** Bấm vào tên/ảnh đại diện → menu: Hồ sơ, Moments, Đơn mua, Kho tác phẩm + Đơn bán (nghệ sĩ), Đăng xuất. */
 export function UserMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -39,9 +39,8 @@ export function UserMenu() {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <Avatar name={user.fullName} url={user.avatarUrl} />
         <span className="user-menu__name">{user.fullName}</span>
-        <Icon name="chevronDown" size={16} />
+        <Avatar name={user.fullName} url={user.avatarUrl} size={48} />
       </button>
       {open && (
         <div className="menu__list user-menu__list" role="menu">
@@ -53,10 +52,21 @@ export function UserMenu() {
           <Link to="/profile" role="menuitem" className="menu__item" onClick={close}>
             <Icon name="user" /> Hồ sơ
           </Link>
+          <Link to="/moments" role="menuitem" className="menu__item" onClick={close}>
+            <Icon name="moment" /> Moments của tôi
+          </Link>
+          <Link to="/orders" role="menuitem" className="menu__item" onClick={close}>
+            <Icon name="receipt" /> Đơn mua
+          </Link>
           {user.role === 'seller' && (
-            <Link to="/studio/artworks" role="menuitem" className="menu__item" onClick={close}>
-              <Icon name="inventory" /> Kho tác phẩm
-            </Link>
+            <>
+              <Link to="/studio/artworks" role="menuitem" className="menu__item" onClick={close}>
+                <Icon name="inventory" /> Kho tác phẩm
+              </Link>
+              <Link to="/studio/orders" role="menuitem" className="menu__item" onClick={close}>
+                <Icon name="truck" /> Đơn bán
+              </Link>
+            </>
           )}
           <button
             type="button"

@@ -1,226 +1,258 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { publicApi } from '../artworks/artworks-api';
-import type { PublicArtwork, Tag } from '../artworks/types';
+import type { Tag } from '../artworks/types';
 import { useAuth } from '../auth/auth-context';
-import { ApiError } from '../lib/api';
-import { ArtCard } from './ArtCard';
+import { Icon } from '../components/Icon';
+import { ArtworkFeed } from './ArtworkFeed';
+import {
+  artworkGroups,
+  artworkQuery,
+  PROFILE_GROUPS,
+  TABS,
+  tabOf,
+  type DiscoverTab,
+} from './filters';
+import { FilterPopover } from './FilterPopover';
+import { InspiredTab } from './InspiredTab';
+import { NearbyTab } from './NearbyTab';
+import { ProfilesFeed } from './ProfilesFeed';
 
-const PAGE_SIZE = 24;
-const SORTS = [
-  { id: 'newest', label: 'Mới đăng' },
-  { id: 'price_asc', label: 'Giá tăng dần' },
-  { id: 'price_desc', label: 'Giá giảm dần' },
-  { id: 'title', label: 'Tên A → Z' },
-];
-const LISTINGS = [
-  { id: '', label: 'Tất cả' },
-  { id: 'for_sale', label: 'Đang bán' },
-  { id: 'inquire', label: 'Hỏi giá' },
-  { id: 'display_only', label: 'Trưng bày' },
-];
-
-/** Trang Khám phá (trang chính sau đăng nhập): tác phẩm đã đăng của mọi nghệ sĩ. */
+/**
+ * Trang Khám phá theo Figma "Discover page": hàng tab dạng pill ở đầu, bên phải là ô tìm kiếm
+ * (placeholder đổi theo tab) và nút Bộ lọc mở popover. Mọi trạng thái nằm trên URL
+ * (?tab=&q=&price=&...) để chia sẻ / quay lại được.
+ */
 export function DiscoverPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
+  const tab = tabOf(params.get('tab'));
   const q = params.get('q') ?? '';
-  const tag = params.get('tag') ?? '';
-  const sort = params.get('sort') ?? 'newest';
-  const listingType = params.get('type') ?? '';
-
+  const [draft, setDraft] = useState({ tab: tab.id, q });
   const [tags, setTags] = useState<Tag[]>([]);
-  const [items, setItems] = useState<PublicArtwork[]>([]);
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const filterKey = `${q}|${tag}|${sort}|${listingType}`;
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
   useEffect(() => {
     publicApi.systemTags().then(setTags, () => setTags([]));
   }, []);
 
-  // Đổi bộ lọc → tải lại từ trang 1; bấm "Xem thêm" → nối thêm trang tiếp theo
-  const effectivePage = loadedKey === filterKey ? page : 1;
-  useEffect(() => {
-    const ctrl = new AbortController();
-    publicApi
-      .list(
-        {
-          q: q || undefined,
-          tag: tag || undefined,
-          sort,
-          listingType: listingType || undefined,
-          page: effectivePage,
-          pageSize: PAGE_SIZE,
-        },
-        ctrl.signal,
-      )
-      .then((res) => {
-        setError(null);
-        setItems((prev) => (effectivePage === 1 ? res.items : [...prev, ...res.items]));
-        setTotal(res.total);
-        setPage(effectivePage);
-        setLoadedKey(filterKey);
-        setLoading(false);
-      })
-      .catch((e: unknown) => {
-        if ((e as Error).name === 'AbortError') return;
-        setError(e instanceof ApiError ? e.message : 'Không tải được tác phẩm');
-        setLoading(false);
-      });
-    return () => ctrl.abort();
-  }, [filterKey, effectivePage]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ô tìm kiếm theo URL khi đổi tab / quay lại trang
+  const search = draft.tab === tab.id ? draft.q : q;
 
-  const update = (next: Record<string, string>) => {
+  const set = (next: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(next)) {
       if (v) p.set(k, v);
       else p.delete(k);
     }
-    setLoading(true);
     setParams(p);
   };
 
-  // Chip tag: sở thích của người dùng lên đầu, rồi đến chất liệu, phong cách, chủ đề
-  const chips = useMemo(() => {
-    const interests = new Set(user?.interests ?? []);
-    const order = { medium: 1, style: 2, subject: 3, other: 4 };
-    return [...tags].sort(
-      (a, b) =>
-        Number(interests.has(b.slug)) - Number(interests.has(a.slug)) ||
-        order[a.category] - order[b.category],
-    );
-  }, [tags, user?.interests]);
+  const switchTab = (id: DiscoverTab) => {
+    setDraft({ tab: id, q: '' });
+    setParams(id === 'top' ? {} : { tab: id });
+  };
 
-  const tagName = tags.find((t) => t.slug === tag)?.name;
-  const hasMore = total !== null && items.length < total;
-  const filtering = Boolean(q || tag || listingType);
+  const groups = useMemo(
+    () =>
+      tab.filters === 'artworks'
+        ? artworkGroups(tags)
+        : tab.filters === 'profiles'
+          ? PROFILE_GROUPS
+          : [],
+    [tab.filters, tags],
+  );
+
+  // Hiện lựa chọn sắp xếp mặc định trong popover
+  const shown = useMemo(() => {
+    const p = new URLSearchParams(params);
+    if (tab.filters === 'artworks' && !p.get('sort'))
+      p.set('sort', tab.id === 'top' ? 'popular' : 'newest');
+    return p;
+  }, [params, tab]);
+
+  const clearAll = () => {
+    const p = new URLSearchParams();
+    if (tab.id !== 'top') p.set('tab', tab.id);
+    if (q) p.set('q', q);
+    setParams(p);
+  };
+
+  const seller = params.get('seller');
+  const clearSearch = (
+    <button
+      type="button"
+      className="btn btn--outline"
+      onClick={() => {
+        setDraft({ tab: tab.id, q: '' });
+        setParams(tab.id === 'top' ? {} : { tab: tab.id });
+      }}
+    >
+      Xóa tìm kiếm và bộ lọc
+    </button>
+  );
 
   return (
-    <div className="discover">
-      <header className="discover__head">
-        <div>
-          <h1>Khám phá</h1>
-          <p>
-            {q
-              ? `Kết quả cho “${q}”`
-              : tagName
-                ? `Tác phẩm ${tagName.toLowerCase()}`
-                : 'Tác phẩm mới nhất từ các nghệ sĩ trên Artium'}
-            {total !== null && !loading && ` · ${total} tác phẩm`}
-          </p>
-        </div>
-        <div className="discover__controls">
-          <div className="tabs" role="tablist" aria-label="Hình thức">
-            {LISTINGS.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                role="tab"
-                className="tab"
-                aria-selected={listingType === l.id}
-                onClick={() => update({ type: l.id })}
+    <div className="explore">
+      <div className="explore__bar">
+        <nav className="explore__tabs" role="tablist" aria-label="Nội dung khám phá">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              className="x-tab"
+              aria-selected={t.id === tab.id}
+              onClick={() => switchTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        {(tab.search || tab.filters) && (
+          <div className="explore__tools">
+            {tab.search && (
+              <form
+                className="x-search"
+                role="search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  set({ q: search.trim() || null });
+                }}
               >
-                {l.label}
-              </button>
-            ))}
+                <Icon name="search" size={22} />
+                <input
+                  type="search"
+                  placeholder={tab.search}
+                  aria-label={tab.search}
+                  value={search}
+                  onChange={(e) => setDraft({ tab: tab.id, q: e.target.value })}
+                />
+              </form>
+            )}
+            {tab.filters && (
+              <FilterPopover
+                groups={groups}
+                params={shown}
+                onChange={(k, v) => set({ [k]: v })}
+                onClearAll={clearAll}
+              />
+            )}
           </div>
-          <select
-            className="input input--sm"
-            aria-label="Sắp xếp"
-            value={sort}
-            onChange={(e) => update({ sort: e.target.value === 'newest' ? '' : e.target.value })}
-          >
-            {SORTS.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </header>
-
-      <div className="chip-scroller" role="group" aria-label="Lọc theo thể loại">
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={!tag}
-          onClick={() => update({ tag: '' })}
-        >
-          Tất cả
-        </button>
-        {chips.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className="chip"
-            aria-pressed={tag === t.slug}
-            onClick={() => update({ tag: tag === t.slug ? '' : t.slug })}
-          >
-            {t.name}
-          </button>
-        ))}
+        )}
       </div>
 
-      {error && (
-        <p className="alert alert--error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {loading && items.length === 0 ? (
-        <div className="masonry" aria-busy="true">
-          {Array.from({ length: 8 }, (_, i) => (
-            <div
-              key={i}
-              className="d-card d-card--ghost"
-              style={{ aspectRatio: i % 3 ? '4 / 5' : '1 / 1' }}
-            />
-          ))}
-        </div>
-      ) : items.length === 0 && !error ? (
-        <div className="empty">
-          <p className="empty__title">
-            {filtering ? 'Không có tác phẩm nào khớp bộ lọc.' : 'Chưa có tác phẩm nào được đăng.'}
-          </p>
-          {filtering ? (
-            <button type="button" className="btn btn--outline" onClick={() => setParams({})}>
-              Xóa bộ lọc
-            </button>
-          ) : (
-            user?.role === 'seller' && (
-              <Link to="/studio/artworks/new" className="btn btn--primary">
-                Đăng tác phẩm đầu tiên
-              </Link>
-            )
+      {(q || seller) && (
+        <div className="explore__context">
+          {q && (
+            <span className="x-pill">
+              Kết quả cho “{q}”
+              <button
+                type="button"
+                aria-label="Bỏ tìm kiếm"
+                onClick={() => {
+                  setDraft({ tab: tab.id, q: '' });
+                  set({ q: null });
+                }}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </span>
+          )}
+          {seller && (
+            <span className="x-pill">
+              Nghệ sĩ: {seller}
+              <button
+                type="button"
+                aria-label="Bỏ lọc nghệ sĩ"
+                onClick={() => set({ seller: null })}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </span>
           )}
         </div>
-      ) : (
-        <div className="masonry" aria-busy={loading || undefined} data-dim={loading || undefined}>
-          {items.map((a) => (
-            <ArtCard key={a.id} a={a} />
-          ))}
-        </div>
       )}
 
-      {hasMore && (
-        <div className="discover__more">
-          <button
-            type="button"
-            className="btn btn--outline"
-            disabled={loading}
-            onClick={() => {
-              setLoading(true);
-              setPage(page + 1);
+      <div className="explore__content" role="tabpanel" aria-label={tab.label}>
+        {(tab.id === 'top' || tab.id === 'artworks') && (
+          <ArtworkFeed
+            query={artworkQuery(params, tab.id)}
+            empty={
+              <div className="empty">
+                <p className="empty__title">Không có tác phẩm nào khớp tìm kiếm / bộ lọc.</p>
+                {clearSearch}
+              </div>
+            }
+          />
+        )}
+        {tab.id === 'profiles' && (
+          <ProfilesFeed
+            query={{
+              q: q || undefined,
+              location: params.get('location') || undefined,
+              profileType: params.get('ptype') || undefined,
             }}
-          >
-            {loading ? 'Đang tải…' : 'Xem thêm'}
-          </button>
-        </div>
-      )}
+            empty={
+              <div className="empty">
+                <p className="empty__title">Không tìm thấy nghệ sĩ nào.</p>
+                {clearSearch}
+              </div>
+            }
+          />
+        )}
+        {tab.id === 'nearby' && (
+          <NearbyTab
+            city={params.get('near') ?? user?.city ?? ''}
+            q={q}
+            onCity={(c) => set({ near: c })}
+          />
+        )}
+        {tab.id === 'inspired' && <InspiredTab tags={tags} />}
+        {tab.id === 'moments' && (
+          <ComingSoon
+            icon="moment"
+            title="Chưa có moment công khai"
+            text="Moments là video, ảnh ngắn nghệ sĩ chia sẻ về quá trình sáng tác. Feed moments của mọi người sẽ hiện ở đây."
+            action={
+              <Link to="/moments" className="btn btn--primary">
+                Moments của tôi
+              </Link>
+            }
+          />
+        )}
+        {tab.id === 'events' && (
+          <ComingSoon
+            icon="calendar"
+            title="Sự kiện sắp ra mắt"
+            text="Triển lãm, buổi gặp nghệ sĩ và workshop sắp và đang diễn ra sẽ được liệt kê ở đây."
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ComingSoon({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon: 'moment' | 'calendar';
+  title: string;
+  text: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="empty explore__soon">
+      <span className="explore__soon-icon">
+        <Icon name={icon} size={28} />
+      </span>
+      <p className="empty__title">{title}</p>
+      <p className="field__hint" style={{ maxWidth: 440 }}>
+        {text}
+      </p>
+      {action}
     </div>
   );
 }

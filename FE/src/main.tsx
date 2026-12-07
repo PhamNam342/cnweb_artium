@@ -7,6 +7,8 @@ import './styles/global.css';
 import './styles/studio.css';
 import './styles/discover.css';
 import './styles/social.css';
+import './styles/commerce.css';
+import './styles/explore.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
