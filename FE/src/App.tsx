@@ -10,6 +10,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { ArtworkPage } from './discover/ArtworkPage';
 import { ArtworkEditorPage } from './artworks/ArtworkEditorPage';
 import { InventoryPage } from './artworks/InventoryPage';
+import { MomentsPage } from './social/moments/MomentsPage';
 import { AppLayout, RequireSeller, StudioLayout } from './studio/StudioLayout';
 import type { ReactNode } from 'react';
 
@@ -80,6 +81,7 @@ export default function App() {
         }
       />
       <Route path="/profile" element={signedIn(<ProfilePage />)} />
+      <Route path="/moments" element={signedIn(<MomentsPage />)} />
       <Route path="/artworks/:id" element={signedIn(<ArtworkRoute />)} />
       <Route path="/studio/artworks" element={studio(<InventoryPage />)} />
       <Route path="/studio/artworks/new" element={studio(<ArtworkEditorPage key="new" />)} />

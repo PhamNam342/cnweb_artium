@@ -225,6 +225,24 @@ export class MomentTargetResolver implements TargetResolver, OnModuleInit {
 - `registry.find(...)`: như trên nhưng không kiểm tra hiển thị (bỏ like / xóa bình luận trên tác phẩm đã gỡ).
 - Event `social.reaction.changed` / `social.comment.changed` (`SocialEvents` trong `@app/contracts`) mang **số đếm mới nhất**.
 
+## API Moments (social)
+
+Moment = 1 ảnh hoặc 1 video ngắn, có chú thích và tối đa 5 tác phẩm của chính mình. Hiển thị trong feed
+`MOMENT_TTL_HOURS` giờ (mặc định 24), sau đó chỉ chủ xem lại. Mỗi người tối đa `MOMENT_DAILY_LIMIT` moment / 24 giờ.
+
+| Method | Đường dẫn | Mô tả |
+| --- | --- | --- |
+| POST | `/api/moments/upload-ticket` | `{mediaType: 'image' \| 'video'}` → vé upload 1 file (video: `/video/upload`), kèm `maxBytes`, `maxDurationSec` |
+| POST | `/api/moments` | `{media: {publicId, version, signature, mediaType}, caption?, artworkIds?}` → 201 moment |
+| GET | `/api/moments/me?status=active\|expired&page` | Moment của tôi, mới nhất trước |
+| DELETE | `/api/moments/:id` | Chỉ chủ moment; xóa cả file trên Cloudinary |
+
+Luồng upload giống ảnh tác phẩm: xin vé → trình duyệt POST file thẳng lên Cloudinary → gửi kết quả cho `POST /api/moments`.
+Backend **kiểm lại** file bằng Admin API của Cloudinary (định dạng, dung lượng, thời lượng video) vì không tin số liệu trình duyệt gửi:
+ảnh jpg/png/webp/gif/heic ≤ 10 MB; video mp4/mov/webm ≤ 100 MB và ≤ 60 giây. File không đạt (hoặc tác phẩm gắn kèm không hợp lệ,
+hoặc vượt giới hạn mỗi ngày) bị xóa khỏi Cloudinary ngay. Seed tạo 4 moment ảnh mẫu cho `lan.nguyen` và `minh.tran` (1 đã hết hạn)
+khi có `CLOUDINARY_*`.
+
 ## Thêm tính năng cho service khác (ví dụ commerce)
 
 1. Viết entity theo đúng bảng trong `docs/database/schema-entities.md`.

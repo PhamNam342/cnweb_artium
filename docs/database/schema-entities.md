@@ -673,17 +673,19 @@ Comment DUY NHẤT cho mọi đối tượng, hỗ trợ reply 1 cấp qua paren
 
 ### `moments`
 
-Bài đăng ngắn dạng story. Lượt xem đếm ở Redis, định kỳ ghi vào view_count.
+Bài đăng ngắn dạng story: 1 ảnh hoặc 1 video ≤ 60 giây, hiển thị trong feed 24 giờ (MOMENT_TTL_HOURS), sau đó chỉ chủ xem lại. Lượt xem chống trùng bằng Redis (issue 05).
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
 | `user_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
-| `caption` | `text` | NULL |  |
+| `caption` | `varchar(500)` | NULL |  |
 | `media_url` | `varchar(1024)` | NOT NULL |  |
-| `media_type` | `media_type` | NOT NULL | image \| video |
-| `thumbnail_url` | `varchar(1024)` | NULL |  |
-| `expires_at` | `timestamptz` | NULL | NULL = không hết hạn |
+| `media_public_id` | `varchar(255)` | NOT NULL | public_id trên Cloudinary, để xóa file khi xóa moment |
+| `media_type` | `moment_media_type` | NOT NULL | image \| video |
+| `thumbnail_url` | `varchar(1024)` | NOT NULL | ảnh: bản thu nhỏ; video: khung hình đầu |
+| `duration_sec` | `numeric(5,2)` | NULL | chỉ video |
+| `expires_at` | `timestamptz` | NOT NULL | = created_at + 24 giờ |
 | `is_archived` | `boolean` | NOT NULL, DEFAULT `false` |  |
 | `view_count` | `int` | NOT NULL, DEFAULT `0` |  |
 | `reaction_count` | `int` | NOT NULL, DEFAULT `0` |  |
@@ -691,16 +693,17 @@ Bài đăng ngắn dạng story. Lượt xem đếm ở Redis, định kỳ ghi 
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
 - **Index:** `(user_id, created_at)`
+- **Index:** `(expires_at) WHERE NOT is_archived`
 
 ### `moment_artworks`
 
-Tác phẩm được gắn trong moment.
+Tác phẩm (của chính người đăng, đang công khai) được gắn trong moment, tối đa 5.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | `moment_id` | `uuid` | PK, FK → `moments.id` (CASCADE) |  |
 | `artwork_id` | `uuid` | PK, REF → `catalog.artworks` |  |
-| `display_order` | `int` | NOT NULL, DEFAULT `0` |  |
+| `display_order` | `smallint` | NOT NULL |  |
 
 - **PK kép:** `(moment_id, artwork_id)`
 
@@ -1208,8 +1211,8 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 | `event_visibility` | public \| invite_only |
 | `invoice_status` | draft \| sent \| paid \| cancelled |
 | `listing_type` | for_sale \| inquire \| display_only \| sold |
-| `media_type` | image \| video |
 | `message_type` | text \| image \| file \| artwork_share \| system |
+| `moment_media_type` | image \| video |
 | `oauth_provider` | google |
 | `order_status` | pending_payment \| paid \| completed \| cancelled \| refunded |
 | `outbox_status` | pending \| published \| failed |

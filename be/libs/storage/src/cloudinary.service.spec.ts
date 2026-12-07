@@ -89,6 +89,99 @@ describe('CloudinaryService', () => {
     expect(svc.publicIdFromUrl(null)).toBeNull();
   });
 
+  it('vé upload video dùng /video/upload và chỉ nhận định dạng video', () => {
+    const ticket = svc.createUploadTicket('artium/moments/u1', 1, 'video');
+    expect(ticket.resourceType).toBe('video');
+    expect(ticket.uploadUrl).toBe(
+      'https://api.cloudinary.com/v1_1/demo/video/upload',
+    );
+    expect(ticket.allowedFormats).toBe('mp4,mov,webm');
+    const it0 = ticket.items[0];
+    expect(it0.signature).toBe(
+      cloudinary.utils.api_sign_request(
+        {
+          public_id: it0.publicId,
+          timestamp: it0.timestamp,
+          allowed_formats: 'mp4,mov,webm',
+        },
+        'secret-abc',
+      ),
+    );
+    expect(svc.createUploadTicket('x', 1).resourceType).toBe('image');
+  });
+
+  it('sinh URL video và ảnh đại diện của video', () => {
+    expect(svc.videoUrl('artium/moments/u1/v', 9)).toBe(
+      'https://res.cloudinary.com/demo/video/upload/q_auto/v9/artium/moments/u1/v.mp4',
+    );
+    expect(svc.videoThumbnailUrl('artium/moments/u1/v', 9)).toBe(
+      'https://res.cloudinary.com/demo/video/upload/so_0,c_limit,w_720,q_auto,f_jpg/v9/artium/moments/u1/v.jpg',
+    );
+  });
+
+  it('getResource đọc thông tin thật qua Admin API, 404 => null', async () => {
+    const spy = jest
+      .spyOn(cloudinary.api, 'resource')
+      .mockResolvedValueOnce({
+        public_id: 'p',
+        version: 3,
+        format: 'mp4',
+        bytes: 1234,
+        width: 1080,
+        height: 1920,
+        duration: 12.5,
+      })
+      .mockRejectedValueOnce({ error: { http_code: 404 } });
+    await expect(svc.getResource('p', 'video')).resolves.toEqual({
+      publicId: 'p',
+      version: 3,
+      format: 'mp4',
+      bytes: 1234,
+      width: 1080,
+      height: 1920,
+      duration: 12.5,
+    });
+    expect(spy).toHaveBeenCalledWith('p', {
+      resource_type: 'video',
+      media_metadata: true,
+    });
+    await expect(svc.getResource('missing')).resolves.toBeNull();
+    spy.mockRestore();
+  });
+
+  it('getResource đọc thời lượng video dạng chuỗi hoặc trong video_metadata', async () => {
+    const base = { public_id: 'v', version: 1, format: 'mp4', bytes: 10 };
+    const spy = jest
+      .spyOn(cloudinary.api, 'resource')
+      .mockResolvedValueOnce({ ...base, duration: '3.04' })
+      .mockResolvedValueOnce({
+        ...base,
+        video_metadata: { format: { duration: '2.5' } },
+      })
+      .mockResolvedValueOnce(base);
+    expect((await svc.getResource('v', 'video'))?.duration).toBe(3.04);
+    expect((await svc.getResource('v', 'video'))?.duration).toBe(2.5);
+    expect((await svc.getResource('v', 'video'))?.duration).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('destroy truyền đúng resource_type', async () => {
+    const spy = jest
+      .spyOn(cloudinary.uploader, 'destroy')
+      .mockResolvedValue({ result: 'ok' });
+    await svc.destroy(['a'], 'video');
+    await svc.destroy(['b']);
+    expect(spy).toHaveBeenNthCalledWith(1, 'a', {
+      invalidate: true,
+      resource_type: 'video',
+    });
+    expect(spy).toHaveBeenNthCalledWith(2, 'b', {
+      invalidate: true,
+      resource_type: 'image',
+    });
+    spy.mockRestore();
+  });
+
   it('báo 503 khi chưa cấu hình', () => {
     expect(() => make({}).createUploadTicket('x', 1)).toThrow(
       'Chưa cấu hình Cloudinary',

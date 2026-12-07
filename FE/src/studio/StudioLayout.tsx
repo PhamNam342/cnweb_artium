@@ -14,6 +14,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/home', label: 'Khám phá', icon: 'compass', end: true },
+  { to: '/moments', label: 'Moments', icon: 'moment', end: true },
   {
     to: '/studio/artworks',
     label: 'Kho tác phẩm',

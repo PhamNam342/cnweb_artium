@@ -14,6 +14,7 @@ const PATHS = {
   logout: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l4-4-4-4M14 12H3',
   chevronDown: 'M6 9l6 6 6-6',
   arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
+  moment: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10 8.5v7l5.5-3.5z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
