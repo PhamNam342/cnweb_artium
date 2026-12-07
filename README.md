@@ -20,12 +20,12 @@ Nền tảng mua bán & cộng đồng nghệ thuật.
 
 ### 1. Cần cài trước
 
-| Công cụ | Phiên bản | Ghi chú |
-| --- | --- | --- |
-| Git | bất kỳ | |
-| Node.js | **22** (xem `.nvmrc`) | Nên dùng [nvm](https://github.com/nvm-sh/nvm): `nvm install 22` |
-| Docker Desktop | bản mới | Chạy Postgres, Redis, RabbitMQ, Mailpit. Mở Docker Desktop trước khi chạy lệnh |
-| Python 3 | ≥ 3.9 | Chỉ cần khi sửa thiết kế database (`npm run docs:db`) |
+| Công cụ      | Phiên bản                   | Ghi chú                                                                             |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
+| Git            | bất kỳ                      |                                                                                      |
+| Node.js        | **22** (xem `.nvmrc`) | Nên dùng [nvm](https://github.com/nvm-sh/nvm): `nvm install 22`                   |
+| Docker Desktop | bản mới                     | Chạy Postgres, Redis, RabbitMQ, Mailpit. Mở Docker Desktop trước khi chạy lệnh |
+| Python 3       | ≥ 3.9                        | Chỉ cần khi sửa thiết kế database (`npm run docs:db`)                         |
 
 ### 2. Clone và cài package
 
@@ -81,28 +81,28 @@ npm run dev:be
 npm run dev:fe
 ```
 
-| Địa chỉ | Dùng để |
-| --- | --- |
-| http://localhost:5173 | Giao diện web. Đăng nhập thử bằng `lan.nguyen@artium.vn` / `Artium123` |
-| http://localhost:3000/api | API qua gateway |
-| http://localhost:3001/docs | Swagger của identity (catalog `:3002/docs`, social `:3004/docs`, ...) |
-| http://localhost:8025 | **Mailpit**: mọi email khi dev (xác minh tài khoản, mã đổi mật khẩu) vào đây, không vào Gmail thật |
-| http://localhost:15672 | RabbitMQ UI (`artium` / `artium_dev`) |
+| Địa chỉ                 | Dùng để                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| http://localhost:5173      | Giao diện web. Đăng nhập thử bằng `lan.nguyen@artium.vn` / `Artium123`                                        |
+| http://localhost:3000/api  | API qua gateway                                                                                                         |
+| http://localhost:3001/docs | Swagger của identity (catalog `:3002/docs`, social `:3004/docs`, ...)                                              |
+| http://localhost:8025      | **Mailpit**: mọi email khi dev (xác minh tài khoản, mã đổi mật khẩu) vào đây, không vào Gmail thật |
+| http://localhost:15672     | RabbitMQ UI (`artium` / `artium_dev`)                                                                               |
 
 Xem database bằng TablePlus/DBeaver: `localhost:55432`, user `artium`, mật khẩu `artium_dev`,
 hoặc chạy `npm run db:inspect -- all --summary`.
 
 ### Lỗi hay gặp
 
-| Hiện tượng | Cách xử lý |
-| --- | --- |
-| `docker compose up` báo cổng đã bị chiếm | Một Postgres/Redis khác đang chạy. Tắt nó đi, hoặc đổi `POSTGRES_PORT`/`REDIS_PORT` trong `.env` (nhớ đổi cả URL tương ứng trong `be/.env`) |
-| Backend báo `relation "..." does not exist` | Chưa migrate, hoặc vừa pull code có migration mới: `npm run migrate` |
-| Trang Khám phá trống, không đăng nhập được tài khoản mẫu | Chưa chạy `npm run seed` |
-| Upload ảnh báo lỗi, tác phẩm mẫu không có ảnh | Thiếu khóa `CLOUDINARY_*` trong `be/.env`. Điền xong thì khởi động lại backend và chạy lại `npm run seed` |
-| Không nhận được mã đổi mật khẩu / mail xác minh | Mở Mailpit http://localhost:8025 |
-| Commit bị chặn | Hook đang báo lỗi lint/typecheck hoặc tên commit sai chuẩn. Sửa lỗi rồi commit lại, **không** dùng `--no-verify` |
-| Sau khi pull, chạy báo thiếu package | Có người thêm thư viện: chạy lại 3 lệnh `npm install` ở bước 2 |
+| Hiện tượng                                                         | Cách xử lý                                                                                                                                                        |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docker compose up` báo cổng đã bị chiếm                      | Một Postgres/Redis khác đang chạy. Tắt nó đi, hoặc đổi `POSTGRES_PORT`/`REDIS_PORT` trong `.env` (nhớ đổi cả URL tương ứng trong `be/.env`) |
+| Backend báo `relation "..." does not exist`                        | Chưa migrate, hoặc vừa pull code có migration mới: `npm run migrate`                                                                                          |
+| Trang Khám phá trống, không đăng nhập được tài khoản mẫu | Chưa chạy `npm run seed`                                                                                                                                         |
+| Upload ảnh báo lỗi, tác phẩm mẫu không có ảnh                | Thiếu khóa `CLOUDINARY_*` trong `be/.env`. Điền xong thì khởi động lại backend và chạy lại `npm run seed`                                          |
+| Không nhận được mã đổi mật khẩu / mail xác minh            | Mở Mailpit http://localhost:8025                                                                                                                                    |
+| Commit bị chặn                                                      | Hook đang báo lỗi lint/typecheck hoặc tên commit sai chuẩn. Sửa lỗi rồi commit lại, **không** dùng `--no-verify`                                 |
+| Sau khi pull, chạy báo thiếu package                               | Có người thêm thư viện: chạy lại 3 lệnh `npm install` ở bước 2                                                                                         |
 
 > `setup.sh` và `continue-setup.sh` ở thư mục gốc là script dựng khung project lúc đầu. **Không chạy hai file này**:
 > chúng có thể ghi đè code hiện tại.

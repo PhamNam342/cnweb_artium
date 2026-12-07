@@ -663,6 +663,103 @@ async function syncSocial(
   }
 }
 
+/**
+ * Bình luận mẫu trên tác phẩm "Phố cổ mùa thu": 4 bình luận gốc + 2 trả lời (1 của nghệ sĩ).
+ * Ghi thẳng social_db, rồi cập nhật artworks.comment_count ở catalog_db cho khớp.
+ */
+async function seedComments(catalogDs: DataSource): Promise<void> {
+  const url = process.env.SOCIAL_DATABASE_URL;
+  if (!url) {
+    console.log('  ⚠ Bỏ qua: chưa có SOCIAL_DATABASE_URL trong be/.env');
+    return;
+  }
+  const idx = ARTWORKS.findIndex((a) => a.title === 'Phố cổ mùa thu');
+  const artworkId = seedUuid('9', idx + 1);
+  const socialDs = await new DataSource({ type: 'postgres', url }).initialize();
+  try {
+    const cid = (i: number) => seedUuid('b', i);
+    const ago = (min: number) => new Date(Date.now() - min * 60_000);
+    // [id, user, parent, nội dung, số phút trước]
+    const rows: [number, string, number | null, string, number][] = [
+      [
+        1,
+        U.collector,
+        null,
+        'Màu sơn mài thu rất ấm, nhìn mãi không chán.',
+        600,
+      ],
+      [
+        2,
+        U.minh,
+        null,
+        'Bố cục góc phố Hàng Mã rất có hồn.\nBạn vẽ mất bao lâu vậy?',
+        420,
+      ],
+      [
+        3,
+        U.gallery,
+        null,
+        'Tác phẩm đẹp, bên mình muốn trao đổi thêm về triển lãm.',
+        300,
+      ],
+      [4, U.collector, null, 'Mong sớm có bản in nhỏ để treo phòng khách.', 90],
+      [
+        5,
+        U.lan,
+        2,
+        'Cảm ơn bạn, mình làm khoảng 3 tuần với nhiều lớp sơn.',
+        360,
+      ],
+      [6, U.collector, 2, 'Công phu quá, tuyệt vời!', 200],
+    ];
+    const q = socialDs.createQueryRunner();
+    await q.startTransaction();
+    try {
+      await q.query(
+        `DELETE FROM comments WHERE target_type = 'artwork' AND target_id = $1`,
+        [artworkId],
+      );
+      for (const [i, user, parent, content, min] of rows) {
+        await q.query(
+          `INSERT INTO comments (id, user_id, target_type, target_id, target_owner_id, parent_id, content, created_at)
+           VALUES ($1, $2, 'artwork', $3, $4, $5, $6, $7)`,
+          [
+            cid(i),
+            user,
+            artworkId,
+            U.lan,
+            parent ? cid(parent) : null,
+            content,
+            ago(min),
+          ],
+        );
+      }
+      await q.query(
+        `UPDATE comments c SET reply_count =
+           (SELECT count(*) FROM comments r WHERE r.parent_id = c.id AND r.deleted_at IS NULL)
+         WHERE c.target_id = $1 AND c.parent_id IS NULL`,
+        [artworkId],
+      );
+      await q.commitTransaction();
+    } catch (e) {
+      await q.rollbackTransaction();
+      throw e;
+    } finally {
+      await q.release();
+    }
+    await catalogDs.query(
+      `UPDATE artworks SET comment_count = $2 WHERE id = $1`,
+      [artworkId, rows.length],
+    );
+    console.log(`  ${rows.length} bình luận trên "Phố cổ mùa thu"`);
+  } catch (e) {
+    console.log(
+      `  ⚠ Không tạo được bình luận mẫu (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await socialDs.destroy();
+  }
+}
 async function main(): Promise<void> {
   const identityDs = await new DataSource({
     type: 'postgres',
@@ -682,6 +779,8 @@ async function main(): Promise<void> {
     const r = await seedCatalog(catalog);
     console.log('▶ social: đồng bộ user_summaries + artwork_summaries');
     await syncSocial(identityDs, catalogDs);
+    console.log('▶ social: bình luận mẫu');
+    await seedComments(catalogDs);
 
     console.log(`\n✔ Xong. Mật khẩu mọi tài khoản: ${SEED_PASSWORD}\n`);
     console.table(
