@@ -9,6 +9,7 @@ import { Module } from '@nestjs/common';
 import { join } from 'node:path';
 import { socialEnvSchema } from './config/social-env';
 import { CommentsModule } from './comments/comments.module';
+import { FollowsModule } from './follows/follows.module';
 import { MomentsModule } from './moments/moments.module';
 import { ReactionsModule } from './reactions/reactions.module';
 import { SummariesModule } from './summaries/summaries.module';
@@ -32,6 +33,7 @@ import { TargetsModule } from './targets/targets.module';
     SummariesModule,
     TargetsModule,
     CommentsModule,
+    FollowsModule,
     MomentsModule,
     ReactionsModule,
   ],

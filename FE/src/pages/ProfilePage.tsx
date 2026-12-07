@@ -5,6 +5,7 @@ import { useAuth } from '../auth/auth-context';
 import { INTEREST_OPTIONS } from '../lib/options';
 import { AvatarEditor } from '../profile/AvatarEditor';
 import { PasswordSection } from '../profile/PasswordSection';
+import { FollowStats } from '../social/follows/FollowStats';
 
 const ROLE_LABEL = {
   collector: 'Nhà sưu tầm',
@@ -51,6 +52,7 @@ export function ProfilePage() {
           <h1>{user.fullName}</h1>
           <p>{ROLE_LABEL[user.role]}</p>
           {user.sellerSlug && <p className="profile__slug">artium.vn/{user.sellerSlug}</p>}
+          <FollowStats userId={user.id} />
         </div>
       </section>
       <section className="form-card" aria-label="Thông tin tài khoản">

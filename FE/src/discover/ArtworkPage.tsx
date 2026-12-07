@@ -8,9 +8,10 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
 import { CommentsDialog } from '../social/comments/CommentsDialog';
+import { FollowButton } from '../social/follows/FollowButton';
 import { compactCount } from '../social/reactions/count';
 import { LikeButton } from '../social/reactions/LikeButton';
-import { reactionsApi, type ReactionState } from '../social/social-api';
+import { followsApi, reactionsApi, type ReactionState } from '../social/social-api';
 import { ArtCard } from './ArtCard';
 import { priceLabel } from './price';
 import { BuyBox } from '../commerce/BuyBox';
@@ -28,6 +29,20 @@ export function ArtworkPage() {
   const [more, setMore] = useState<PublicArtwork[]>([]);
   const [reaction, setReaction] = useState<ReactionState | null>(null);
   const [comments, setComments] = useState(false);
+  const [followingArtist, setFollowingArtist] = useState(false);
+
+  const sellerId = a?.sellerId;
+  useEffect(() => {
+    if (!sellerId || user?.id === sellerId) return;
+    let alive = true;
+    followsApi
+      .stats(sellerId)
+      .then((st) => alive && setFollowingArtist(st.isFollowing))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [sellerId, user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -153,16 +168,23 @@ export function ArtworkPage() {
 
         <aside className="artwork-info">
           {a.seller && (
-            <Link to={`/artists/${a.seller.slug}`} className="artist-chip">
-              <Avatar name={a.seller.displayName} url={a.seller.avatarUrl} size={32} />
-              <div>
-                <strong>
-                  {a.seller.displayName}
-                  {a.seller.isVerified && <span className="verified"> ✓</span>}
-                </strong>
-                <span>artium.vn/{a.seller.slug}</span>
-              </div>
-            </Link>
+            <div className="artist-chip__row">
+              <Link to={`/artists/${a.seller.slug}`} className="artist-chip">
+                <Avatar name={a.seller.displayName} url={a.seller.avatarUrl} size={40} />
+                <div>
+                  <strong>
+                    {a.seller.displayName}
+                    {a.seller.isVerified && <span className="verified"> ✓</span>}
+                  </strong>
+                  <span>artium.vn/{a.seller.slug}</span>
+                </div>
+              </Link>
+              <FollowButton
+                userId={a.sellerId}
+                initialFollowing={followingArtist}
+                onChange={(next) => setFollowingArtist(next)}
+              />
+            </div>
           )}
           <h1>{a.title}</h1>
           {a.creatorName && a.creatorName !== a.seller?.displayName && (
