@@ -10,7 +10,10 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/home';
+  const nextParam = new URLSearchParams(location.search).get('next');
+  const safeNext =
+    nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
+  const redirectTo = safeNext ?? (location.state as { from?: string } | null)?.from ?? '/home';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

@@ -252,3 +252,18 @@ Bình luận dưới tác phẩm (và moment), trả lời **1 cấp**. Swagger:
 - Mỗi lần tạo / xóa, social ghi outbox `social.comment.changed {targetType, targetId, targetOwnerId, count}` (count = số bình luận chưa xóa, tính cả trả lời). Catalog (`social-counts.consumer.ts`) nhận và cập nhật `artworks.comment_count`.
 - Bình luận đăng ký resolver `comment` vào `TargetRegistry` nên like được bình luận (issue 01). `likedByMe` đọc bảng `reactions` khi bảng này đã có; chưa có thì trả `false`.
 - Seed (`npm run seed`) tạo 4 bình luận + 2 trả lời trên tác phẩm "Phố cổ mùa thu".
+
+## API Social: theo dõi (`/api/follows`)
+
+Theo dõi hoặc bỏ theo dõi người dùng (nghệ sĩ và nhà sưu tầm). Swagger: `http://localhost:3004/docs`.
+
+| Method | Đường dẫn | Quyền | Ghi chú |
+| --- | --- | --- | --- |
+| POST | `/api/follows/:userId` | Đăng nhập | 200 `{following: true, followerCount}`. Tự theo dõi → 400; không tồn tại → 404; theo dõi lại → 200. Tối đa 30 lượt / phút / người (429) |
+| DELETE | `/api/follows/:userId` | Đăng nhập | 200 `{following: false, followerCount}`. Chưa theo dõi vẫn trả 200 |
+| GET | `/api/follows/:userId/stats` | Công khai | 200 `{followerCount, followingCount, isFollowing}` (`isFollowing = false` khi chưa đăng nhập hoặc xem chính mình) |
+| GET | `/api/follows/:userId/followers?page&pageSize` | Công khai | Danh sách `Page<UserSummary>` mới nhất trước (`pageSize` ≤ 50, mặc định 20), kèm `isFollowing` theo người xem |
+| GET | `/api/follows/:userId/following?page&pageSize` | Công khai | Danh sách `Page<UserSummary>` người đó đang theo dõi, mới nhất trước |
+
+- `FollowsService` export `followeeIds(me)` và `followeeIdsSubquery(qb, meParam)` cho feed moment (#05).
+- Seed (`npm run seed`) tạo sẵn: `buyer@artium.vn` theo dõi `lan.nguyen` và `minh.tran`; hai nghệ sĩ theo dõi lẫn nhau.

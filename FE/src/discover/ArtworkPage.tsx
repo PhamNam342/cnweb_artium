@@ -8,6 +8,8 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
 import { CommentThread } from '../social/comments/CommentThread';
+import { FollowButton } from '../social/follows/FollowButton';
+import { followsApi } from '../social/social-api';
 import { ArtCard } from './ArtCard';
 import { priceLabel } from './price';
 
@@ -22,6 +24,20 @@ export function ArtworkPage() {
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const [more, setMore] = useState<PublicArtwork[]>([]);
+  const [followingArtist, setFollowingArtist] = useState(false);
+
+  const sellerId = a?.sellerId;
+  useEffect(() => {
+    if (!sellerId || user?.id === sellerId) return;
+    let alive = true;
+    followsApi
+      .stats(sellerId)
+      .then((st) => alive && setFollowingArtist(st.isFollowing))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [sellerId, user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -131,15 +147,22 @@ export function ArtworkPage() {
 
         <aside className="artwork-info">
           {a.seller && (
-            <div className="artist-chip">
-              <Avatar name={a.seller.displayName} url={a.seller.avatarUrl} size={40} />
-              <div>
-                <strong>
-                  {a.seller.displayName}
-                  {a.seller.isVerified && <span className="verified"> ✓</span>}
-                </strong>
-                <span>artium.vn/{a.seller.slug}</span>
+            <div className="artist-chip__row">
+              <div className="artist-chip">
+                <Avatar name={a.seller.displayName} url={a.seller.avatarUrl} size={40} />
+                <div>
+                  <strong>
+                    {a.seller.displayName}
+                    {a.seller.isVerified && <span className="verified"> ✓</span>}
+                  </strong>
+                  <span>artium.vn/{a.seller.slug}</span>
+                </div>
               </div>
+              <FollowButton
+                userId={a.sellerId}
+                initialFollowing={followingArtist}
+                onChange={(next) => setFollowingArtist(next)}
+              />
             </div>
           )}
           <h1>{a.title}</h1>
