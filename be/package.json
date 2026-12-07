@@ -14,6 +14,7 @@
     "migrate": "node scripts/migrate.js",
     "seed": "ts-node --transpile-only scripts/seed.ts",
     "sync:social": "ts-node --transpile-only scripts/social-sync.ts",
+    "sync:commerce": "ts-node --transpile-only scripts/commerce-sync.ts",
     "db:inspect": "ts-node --transpile-only scripts/db-inspect.ts",
     "lint": "eslint \"{apps,libs}/**/*.ts\"",
     "lint:fix": "eslint \"{apps,libs}/**/*.ts\" --fix",

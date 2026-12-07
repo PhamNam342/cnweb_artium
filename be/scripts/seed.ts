@@ -12,6 +12,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { config } from 'dotenv';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { syncCommerceProjections } from './commerce-sync';
 import { syncSocialProjections } from './social-sync';
 
 config({ path: join(__dirname, '..', '.env'), quiet: true });
@@ -733,6 +734,33 @@ async function seedMoments(
   console.log(`  ${plan.length} moment mẫu (${expired} đã hết hạn)`);
 }
 
+/** Commerce có thể chưa được migrate — không làm hỏng cả seed. */
+async function syncCommerce(
+  identity: DataSource,
+  catalog: DataSource,
+): Promise<void> {
+  const url = process.env.COMMERCE_DATABASE_URL;
+  if (!url) {
+    console.log('  ⚠ Bỏ qua: chưa có COMMERCE_DATABASE_URL trong be/.env');
+    return;
+  }
+  const ds = await new DataSource({ type: 'postgres', url }).initialize();
+  const qr = ds.createQueryRunner();
+  try {
+    const r = await syncCommerceProjections(identity, catalog, qr);
+    console.log(
+      `  ${r.sellers} nghệ sĩ, ${r.artworks} tác phẩm (${r.purchasable} đang mở bán)`,
+    );
+  } catch (e) {
+    console.log(
+      `  ⚠ Không đồng bộ được commerce (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await qr.release();
+    await ds.destroy();
+  }
+}
+
 /** Social có thể chưa được migrate (DB khác / chưa chạy) — không làm hỏng cả seed. */
 async function syncSocial(
   identity: DataSource,
@@ -858,6 +886,53 @@ async function seedComments(catalogDs: DataSource): Promise<void> {
     await socialDs.destroy();
   }
 }
+/**
+ * Lượt tym mẫu: mỗi tác phẩm đã đăng có 0–4 lượt từ các tài khoản mẫu (không tính chủ tác phẩm).
+ * Ghi thẳng social_db, rồi cập nhật artworks.like_count ở catalog_db cho khớp.
+ */
+async function seedReactions(catalogDs: DataSource): Promise<void> {
+  const url = process.env.SOCIAL_DATABASE_URL;
+  if (!url) return;
+  const works = await catalogDs.query<{ id: string; seller_id: string }[]>(
+    `SELECT id, seller_id FROM artworks
+      WHERE status IN ('published', 'sold_out') AND id::text LIKE '00000000-0000-4000-9000-%'
+      ORDER BY id`,
+  );
+  const fans = [U.collector, U.minh, U.gallery, U.newbie, U.lan];
+  const socialDs = await new DataSource({ type: 'postgres', url }).initialize();
+  try {
+    let total = 0;
+    for (const [i, w] of works.entries()) {
+      const likers = fans
+        .filter((u) => u !== w.seller_id)
+        .slice(0, (i * 3) % 5);
+      await socialDs.query(
+        `DELETE FROM reactions WHERE target_type = 'artwork' AND target_id = $1`,
+        [w.id],
+      );
+      for (const u of likers) {
+        await socialDs.query(
+          `INSERT INTO reactions (user_id, target_type, target_id, target_owner_id)
+           VALUES ($1, 'artwork', $2, $3)`,
+          [u, w.id, w.seller_id],
+        );
+      }
+      await catalogDs.query(
+        `UPDATE artworks SET like_count = $2 WHERE id = $1`,
+        [w.id, likers.length],
+      );
+      total += likers.length;
+    }
+    console.log(`  ${total} lượt tym trên ${works.length} tác phẩm`);
+  } catch (e) {
+    console.log(
+      `  ⚠ Không tạo được lượt tym mẫu (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await socialDs.destroy();
+  }
+}
+
 async function main(): Promise<void> {
   const identityDs = await new DataSource({
     type: 'postgres',
@@ -879,6 +954,10 @@ async function main(): Promise<void> {
     await syncSocial(identityDs, catalogDs);
     console.log('▶ social: bình luận mẫu');
     await seedComments(catalogDs);
+    console.log('▶ social: lượt tym mẫu');
+    await seedReactions(catalogDs);
+    console.log('▶ commerce: đồng bộ tác phẩm + nghệ sĩ cho giỏ hàng');
+    await syncCommerce(identityDs, catalogDs);
 
     console.log(`\n✔ Xong. Mật khẩu mọi tài khoản: ${SEED_PASSWORD}\n`);
     console.table(

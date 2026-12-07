@@ -1,4 +1,8 @@
-import { SellerProfile, SocialLinks } from './entities/seller-profile.entity';
+import {
+  SellerProfile,
+  SellerVerificationStatus,
+  SocialLinks,
+} from './entities/seller-profile.entity';
 
 export class SellerWebsiteResponse {
   id!: string;
@@ -64,5 +68,32 @@ export function toSellerResponse(
     ...(isOwner
       ? { taxCode: p.taxCode, businessAddress: p.businessAddress }
       : {}),
+  };
+}
+
+/** Thẻ nghệ sĩ trong danh sách công khai (không kèm website, thông tin pháp lý). */
+export class SellerCardResponse {
+  id!: string;
+  userId!: string;
+  slug!: string;
+  displayName!: string;
+  profileType!: string;
+  avatarUrl!: string | null;
+  location!: string | null;
+  isVerified!: boolean;
+  isFeatured!: boolean;
+}
+
+export function toSellerCard(p: SellerProfile): SellerCardResponse {
+  return {
+    id: p.id,
+    userId: p.userId,
+    slug: p.slug,
+    displayName: p.displayName,
+    profileType: p.profileType,
+    avatarUrl: p.avatarUrl,
+    location: p.location,
+    isVerified: p.verificationStatus === SellerVerificationStatus.Verified,
+    isFeatured: p.isFeatured,
   };
 }

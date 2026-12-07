@@ -19,6 +19,11 @@
   --c-danger-bg: #fff1f2;
   --c-danger: #be123c;
   --c-dark-tile: #2a2a2a;
+  /* Figma "Basics" */
+  --c-dark: #191414;
+  --c-light: #fdfdfd;
+  --c-outline: rgba(0, 0, 0, 0.1);
+  --c-surface-low: #f7f7f7;
 
   --radius-sm: 12px;
   --radius: 16px;
@@ -26,6 +31,17 @@
   --radius-pill: 32px;
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
   --shadow-xl: 0 24px 48px -12px rgba(16, 24, 40, 0.25);
+  /* Figma Shadows/shadow-md */
+  --shadow-md: 0 2px 4px -2px rgba(103, 110, 118, 0.06), 0 4px 8px -2px rgba(103, 110, 118, 0.1);
+
+  /* Thang cỡ chữ theo Figma (Inter): mọi trang chỉ dùng các cỡ này */
+  --fs-12: 12px; /* nhãn, chú thích, badge */
+  --fs-14: 14px; /* body-small: nút, ô nhập, menu */
+  --fs-16: 16px; /* body: tab, tên người, nội dung */
+  --fs-20: 20px; /* tiêu đề thẻ, tiêu đề khu nhỏ */
+  --fs-24: 24px; /* tiêu đề trang */
+  --fs-28: 28px; /* tiêu đề khu lớn, tên tác phẩm */
+  --fs-32: 32px; /* hiển thị */
 
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -109,7 +125,7 @@ textarea {
   padding: 0 24px;
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
@@ -190,7 +206,7 @@ textarea {
   padding: 0;
   min-height: 44px;
   color: var(--c-text);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -225,7 +241,7 @@ textarea {
   border: 1px solid var(--c-border);
   border-radius: var(--radius-sm);
   background: var(--c-white);
-  font-size: 15px;
+  font-size: 14px;
   transition: border-color 0.15s;
 }
 .input:hover {
@@ -245,11 +261,11 @@ textarea.input {
   resize: vertical;
 }
 .field__hint {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--c-text-2);
 }
 .field__error {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--c-danger);
 }
 .input-group {
@@ -268,7 +284,7 @@ textarea.input {
   border: 0;
   background: transparent;
   color: var(--c-primary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -287,7 +303,7 @@ textarea.input {
 .prefix-input__prefix {
   padding: 0 2px 0 16px;
   color: var(--c-text-2);
-  font-size: 15px;
+  font-size: 14px;
 }
 .prefix-input input {
   flex: 1;
@@ -295,12 +311,12 @@ textarea.input {
   min-height: 46px;
   border: 0;
   padding: 0 8px 0 0;
-  font-size: 15px;
+  font-size: 14px;
   outline: none;
 }
 .prefix-input__status {
   padding: 0 14px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -329,7 +345,7 @@ textarea.input {
   align-items: center;
   gap: 12px;
   color: var(--c-text-2);
-  font-size: 13px;
+  font-size: 12px;
 }
 .divider::before,
 .divider::after {
@@ -461,7 +477,7 @@ textarea.input {
   letter-spacing: -0.02em;
 }
 .auth__sub {
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-text-2);
   margin-top: 8px;
 }
@@ -477,7 +493,7 @@ textarea.input {
   align-items: center;
   justify-content: center;
   color: var(--c-text-3);
-  font-size: 13px;
+  font-size: 12px;
 }
 .perks {
   list-style: none;
@@ -544,7 +560,7 @@ textarea.input {
 }
 .landing__nav a {
   color: var(--c-white);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 .landing__hero {
@@ -610,7 +626,7 @@ textarea.input {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: 12px;
 }
 .marquee figcaption span:last-child {
   color: var(--c-text-3);
@@ -663,7 +679,7 @@ textarea.input {
 }
 .section-head p {
   max-width: 560px;
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1.5;
   color: var(--c-text-2);
 }
@@ -688,7 +704,7 @@ textarea.input {
   align-items: center;
   justify-content: center;
   color: var(--c-text-2);
-  font-size: 13px;
+  font-size: 12px;
 }
 .audience-card h3 {
   font-size: 28px;
@@ -737,7 +753,7 @@ textarea.input {
   font-weight: 600;
 }
 .feature p {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--c-text-2);
 }
@@ -785,21 +801,21 @@ textarea.input {
   margin: 0 auto;
   padding: 0 40px 32px;
   color: var(--c-text-2);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 /* ---------------- App shell / Home ---------------- */
 .app-header {
-  height: 72px;
-  border-bottom: 1px solid var(--c-border);
+  height: 80px;
+  border-bottom: 1px solid var(--c-outline);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 0 40px;
+  gap: 20px;
+  padding: 0 20px;
   position: sticky;
   top: 0;
-  background: var(--c-white);
+  background: var(--c-light);
   z-index: 10;
 }
 .app-header__search {
@@ -815,7 +831,7 @@ textarea.input {
 .app-header__user {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 .avatar {
   width: 36px;
@@ -859,7 +875,7 @@ textarea.input {
   letter-spacing: -0.02em;
 }
 .home__section-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   margin-bottom: 14px;
 }
@@ -875,7 +891,7 @@ textarea.input {
   align-items: center;
   justify-content: center;
   color: var(--c-text-2);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 /* ---------------- Modal (onboarding) ---------------- */
@@ -907,7 +923,7 @@ textarea.input {
   max-width: 960px;
 }
 .modal__eyebrow {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--c-text-2);
   letter-spacing: 0.04em;
@@ -920,7 +936,7 @@ textarea.input {
   letter-spacing: -0.02em;
 }
 .modal__desc {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--c-text-2);
 }

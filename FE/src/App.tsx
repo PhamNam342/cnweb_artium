@@ -8,10 +8,18 @@ import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/
 import { RegisterPage } from './pages/RegisterPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ArtworkPage } from './discover/ArtworkPage';
+import { ArtistPage } from './discover/ArtistPage';
 import { ArtworkEditorPage } from './artworks/ArtworkEditorPage';
 import { InventoryPage } from './artworks/InventoryPage';
 import { MomentsPage } from './social/moments/MomentsPage';
-import { AppLayout, RequireSeller, StudioLayout } from './studio/StudioLayout';
+import { CartPage } from './commerce/CartPage';
+import { CheckoutPage } from './commerce/CheckoutPage';
+import { MockPaymentPage } from './commerce/MockPaymentPage';
+import { VnpayReturnPage } from './commerce/VnpayReturnPage';
+import { OrderDetailPage } from './commerce/OrderDetailPage';
+import { OrdersPage } from './commerce/OrdersPage';
+import { SellerOrdersPage } from './commerce/SellerOrdersPage';
+import { AppLayout, RequireSeller, SiteLayout, StudioLayout } from './studio/StudioLayout';
 import type { ReactNode } from 'react';
 
 /** Đổi id => dựng lại trang sửa (không giữ state của tác phẩm trước). */
@@ -26,6 +34,11 @@ const signedIn = (page: ReactNode) => (
     <AppLayout>{page}</AppLayout>
   </RequireAuth>
 );
+
+function ArtistRoute() {
+  const { slug } = useParams();
+  return <ArtistPage key={slug} />;
+}
 
 function ArtworkRoute() {
   const { id } = useParams();
@@ -82,7 +95,38 @@ export default function App() {
       />
       <Route path="/profile" element={signedIn(<ProfilePage />)} />
       <Route path="/moments" element={signedIn(<MomentsPage />)} />
+      <Route path="/cart" element={signedIn(<CartPage />)} />
+      <Route path="/checkout" element={signedIn(<CheckoutPage />)} />
+      <Route path="/orders" element={signedIn(<OrdersPage />)} />
+      <Route path="/orders/:id" element={signedIn(<OrderDetailPage />)} />
+      <Route
+        path="/payments/mock/:orderId"
+        element={
+          <RequireAuth>
+            <MockPaymentPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/payments/vnpay/return"
+        element={
+          <RequireAuth>
+            <VnpayReturnPage />
+          </RequireAuth>
+        }
+      />
+      <Route path="/studio/orders" element={studio(<SellerOrdersPage />)} />
       <Route path="/artworks/:id" element={signedIn(<ArtworkRoute />)} />
+      <Route
+        path="/artists/:slug"
+        element={
+          <RequireAuth>
+            <SiteLayout>
+              <ArtistRoute />
+            </SiteLayout>
+          </RequireAuth>
+        }
+      />
       <Route path="/studio/artworks" element={studio(<InventoryPage />)} />
       <Route path="/studio/artworks/new" element={studio(<ArtworkEditorPage key="new" />)} />
       <Route path="/studio/artworks/:id/edit" element={studio(<EditArtworkRoute />)} />

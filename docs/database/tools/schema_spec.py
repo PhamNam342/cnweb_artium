@@ -307,8 +307,33 @@ SERVICES = [
         "port": 3003,
         "color": "#059669",
         "fill": "#d1fae5",
-        "desc": "Giỏ hàng, đơn hàng (tách theo seller), khuyến mãi, thanh toán PayOS, hóa đơn, chi trả seller.",
+        "desc": "Giỏ hàng, đơn hàng (tách theo seller), khuyến mãi, thanh toán PayOS / VNPay, hóa đơn, chi trả seller.",
         "tables": {
+            "artwork_summaries": {
+                "desc": "PROJECTION từ catalog (catalog.artwork.*): giá, tồn kho, trạng thái để hiển thị giỏ hàng và "
+                "kiểm tra trước khi đặt. Quyết định cuối cùng vẫn ở catalog (giữ hàng khi đặt).",
+                "cols": [
+                    "artwork_id uuid PK REF(catalog.artworks)",
+                    "seller_id uuid NN REF(identity.users)",
+                    "title varchar(100) NN",
+                    "cover_image_url varchar(1024)",
+                    "listing_type varchar(20) NN  # for_sale | inquire | display_only | sold",
+                    "status varchar(20) NN  # draft | published | sold_out | archived",
+                    "price bigint",
+                    "quantity_available int NN",
+                    "updated_at timestamptz NN",
+                ],
+            },
+            "seller_summaries": {
+                "desc": "PROJECTION từ identity (seller_profile.upserted): tên nghệ sĩ để nhóm giỏ hàng / đơn hàng.",
+                "cols": [
+                    "seller_id uuid PK REF(identity.users)",
+                    "display_name varchar(255) NN",
+                    "slug varchar(120)",
+                    "avatar_url varchar(1024)",
+                    "updated_at timestamptz NN",
+                ],
+            },
             "carts": {
                 "desc": "Mỗi user một giỏ. Tổng tiền tính khi đọc, không lưu.",
                 "cols": [
@@ -423,20 +448,22 @@ SERVICES = [
                 "indexes": ["(order_id)", "(seller_order_id)", "(artwork_id)"],
             },
             "payments": {
-                "desc": "Một lần tạo payment link PayOS cho order HOẶC invoice (đúng 1 trong 2). "
-                "payos_order_code là số nguyên PayOS yêu cầu, dùng làm khóa idempotency.",
+                "desc": "Một lần thanh toán (PayOS / VNPay / giả lập) cho order HOẶC invoice (đúng 1 trong 2). "
+                "order_code lấy từ sequence: orderCode của PayOS, vnp_TxnRef của VNPay; dùng làm khóa idempotency. "
+                "VNPay thất bại (sai OTP, thiếu số dư...) => payment failed và tạo lần thanh toán mới cho cùng đơn.",
                 "cols": [
                     "id uuid PK DEF(gen_random_uuid())",
                     "order_id uuid FK(orders.id,restrict)",
                     "invoice_id uuid FK(invoices.id,restrict)",
-                    "payos_order_code bigint NN UQ",
-                    "payos_payment_link_id varchar(64) UQ",
+                    "provider payment_provider NN  # payos | vnpay | mock",
+                    "order_code bigint NN UQ",
+                    "payos_payment_link_id varchar(64) UQ  # chỉ PayOS",
                     "checkout_url varchar(1024)",
                     "qr_code text",
                     "amount bigint NN",
-                    "description varchar(25) NN  # PayOS giới hạn 25 ký tự",
+                    "description varchar(25) NN  # nội dung CK, PayOS giới hạn 25 ký tự",
                     "status payment_status NN DEF('pending')  # pending | paid | cancelled | expired | failed",
-                    "transaction_reference varchar(64)  # mã tham chiếu ngân hàng từ webhook",
+                    "transaction_reference varchar(64)  # mã tham chiếu ngân hàng (PayOS) / vnp_TransactionNo (VNPay)",
                     "paid_at timestamptz",
                     "expires_at timestamptz NN",
                     *TS,
@@ -444,18 +471,19 @@ SERVICES = [
                 "indexes": ["(order_id)", "(invoice_id)", "(status, expires_at)"],
             },
             "payment_webhook_events": {
-                "desc": "Log mọi webhook PayOS (đã verify chữ ký) để audit và xử lý idempotent.",
+                "desc": "Log mọi thông báo kết quả đã verify chữ ký (webhook PayOS, IPN / return VNPay) để audit và xử lý idempotent.",
                 "cols": [
                     "id uuid PK DEF(gen_random_uuid())",
-                    "payos_order_code bigint NN",
-                    "payload_hash char(64) NN UQ  # SHA-256 body, chống xử lý trùng",
+                    "provider payment_provider NN  # payos | vnpay",
+                    "order_code bigint NN",
+                    "payload_hash char(64) NN UQ  # SHA-256 nội dung, chống xử lý trùng",
                     "payload jsonb NN",
                     "status webhook_status NN DEF('received')  # received | processed | ignored | failed",
                     "error text",
                     "received_at timestamptz NN DEF(now())",
                     "processed_at timestamptz",
                 ],
-                "indexes": ["(payos_order_code)"],
+                "indexes": ["(order_code)"],
             },
             "refunds": {
                 "desc": "PayOS không có API hoàn tiền: admin chuyển khoản thủ công và ghi nhận ở đây.",
@@ -990,9 +1018,9 @@ EVENTS = [
     ("identity.user.updated", "identity", "social, catalog (cập nhật projection)"),
     ("identity.email_verification.requested", "identity", "identity.mailer (gửi email xác minh qua SMTP; sau này chuyển sang social)"),
     ("identity.password_reset.requested", "identity", "identity.mailer (gửi email đặt lại mật khẩu qua SMTP; sau này chuyển sang social)"),
-    ("identity.seller_profile.upserted", "identity", "catalog (seller_summaries), social (user_summaries)"),
-    ("catalog.artwork.published / updated / archived", "catalog", "social (artwork_summaries), commerce (vô hiệu giỏ hàng nếu ngừng bán)"),
-    ("catalog.reservation.failed", "catalog", "commerce (hủy đơn vì hết hàng)"),
+    ("identity.seller_profile.upserted", "identity", "catalog (seller_summaries), social (user_summaries), commerce (seller_summaries)"),
+    ("catalog.artwork.published / updated / archived", "catalog", "social (artwork_summaries), commerce (artwork_summaries: giá, tồn kho cho giỏ hàng)"),
+    ("catalog.reservation.succeeded / failed", "catalog", "commerce (giữ được hàng => tạo link thanh toán PayOS / VNPay; không giữ được => hủy đơn kèm lý do)"),
     ("commerce.order.created", "commerce", "catalog (tạo reservation)"),
     ("commerce.order.paid", "commerce", "catalog (confirm reservation), crm (cập nhật contact), social (thông báo seller + buyer)"),
     ("commerce.order.cancelled", "commerce", "catalog (release reservation), social (thông báo)"),
@@ -1003,7 +1031,7 @@ EVENTS = [
 GATEWAY_ROUTES = [
     ("/api/auth, /api/users, /api/sellers", "identity :3001"),
     ("/api/artworks, /api/folders, /api/tags, /api/uploads", "catalog :3002"),
-    ("/api/cart, /api/orders, /api/payments, /api/promotions, /api/invoices, /api/payouts, /api/webhooks/payos", "commerce :3003"),
+    ("/api/cart, /api/orders, /api/seller-orders, /api/payments, /api/promotions, /api/invoices, /api/payouts, /api/webhooks/payos, /api/webhooks/vnpay", "commerce :3003"),
     ("/api/follows, /api/reactions, /api/comments, /api/moments, /api/moodboards, /api/reviews, /api/events, /api/conversations, /api/notifications", "social :3004"),
     ("/api/crm", "crm :3005"),
 ]

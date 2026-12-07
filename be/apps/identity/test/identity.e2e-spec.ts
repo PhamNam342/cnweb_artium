@@ -266,6 +266,50 @@ describe('Identity (e2e)', () => {
     expect(p.websites).toHaveLength(0); // website ẩn không hiển thị công khai
   });
 
+  it('danh sách nghệ sĩ công khai: tìm theo tên / địa điểm, không lộ thông tin kinh doanh', async () => {
+    const tag = randomUUID().slice(0, 6);
+    const listEmail = `list-${tag}@artium.test`;
+    extraEmails.push(listEmail);
+    const reg = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        email: listEmail,
+        password: 'Matkhau123',
+        fullName: 'Người Bán Danh Sách',
+      })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post('/api/sellers/me')
+      .set('Authorization', `Bearer ${(reg.body as AuthBody).accessToken}`)
+      .send({ displayName: `Xưởng Gốm ${tag}`, location: 'Bát Tràng, Hà Nội' })
+      .expect(201);
+
+    type Card = { slug: string; displayName: string; location: string | null };
+    const list = async (query: Record<string, string>) =>
+      (
+        await request(app.getHttpServer())
+          .get('/api/sellers')
+          .query(query)
+          .expect(200)
+      ).body as { items: (Card & Record<string, unknown>)[]; total: number };
+
+    const byName = await list({ q: `gốm ${tag}` });
+    expect(byName.total).toBe(1);
+    expect(byName.items[0]).toMatchObject({
+      displayName: `Xưởng Gốm ${tag}`,
+      location: 'Bát Tràng, Hà Nội',
+      isVerified: false,
+    });
+    expect(byName.items[0]).not.toHaveProperty('taxCode');
+    expect(byName.items[0]).not.toHaveProperty('websites');
+
+    const byLocation = await list({ location: 'bát tràng', q: tag });
+    expect(byLocation.total).toBe(1);
+    expect((await list({ location: 'Đà Nẵng', q: tag })).total).toBe(0);
+    // ký tự đặc biệt của LIKE không làm khớp tất cả
+    expect((await list({ q: '%' })).total).toBe(0);
+  });
+
   describe('onboarding lần đầu', () => {
     const register = async (tag: string) => {
       const res = await request(app.getHttpServer())

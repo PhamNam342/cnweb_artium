@@ -5,7 +5,7 @@
 ```
 FE (Vite :5173) ──► gateway :3000 ──┬─► identity :3001 ─► identity_db
                     /api/*           ├─► catalog  :3002 ─► catalog_db
-                                     ├─► commerce :3003 ─► commerce_db   (PayOS)
+                                     ├─► commerce :3003 ─► commerce_db   (PayOS / VNPay)
                                      ├─► social   :3004 ─► social_db
                                      └─► crm      :3005 ─► crm_db
               mọi service ──(outbox → RabbitMQ exchange artium.events → inbox)──► service khác
@@ -76,6 +76,7 @@ npm run dev -- identity gateway # hoặc chỉ một số app
 | `npm run db:inspect -- [service\|all] [bảng] [--summary\|--md\|--all-tables]` | Xem database thật đang có bảng nào, cột nào (kiểu, null, mặc định, PK/FK, index, enum). `--md` ghi ra `docs/database/db-actual.md` |
 | `npm run seed` | Đổ dữ liệu mẫu (tài khoản, nghệ sĩ, tác phẩm) — xem mục bên dưới |
 | `npm run sync:social` | Đồng bộ `user_summaries` / `artwork_summaries` của social từ identity + catalog (seed đã tự chạy) |
+| `npm run sync:commerce` | Đồng bộ `artwork_summaries` / `seller_summaries` của commerce (giá, tồn kho cho giỏ hàng) — seed đã tự chạy |
 | `npm run build` | Build cả 6 app vào `dist/apps/*` |
 | `npm test` | Unit test |
 | `npm run test:e2e` | E2E (cần Postgres đã migrate) |
@@ -129,6 +130,7 @@ ghi thẳng vào database nên không có event nào gửi cho social. Muốn đ
 | PUT | `/api/sellers/me/websites` | Thay danh sách website/portfolio |
 | POST | `/api/sellers/me/verification-request` | Gửi yêu cầu xác minh |
 | PATCH | `/api/sellers/:id/verification` | (admin) duyệt/từ chối |
+| GET | `/api/sellers?q=&location=&profileType=&page=` | Danh sách nghệ sĩ / gallery công khai (trang Khám phá → Nghệ sĩ, Gần bạn): nổi bật, đã xác minh lên trước |
 | GET | `/api/sellers/:slug` | Trang công khai người bán |
 
 ### Gửi email (SMTP)
@@ -172,7 +174,7 @@ Giá tính bằng VND (số nguyên).
 
 | Method | Đường dẫn | Ghi chú |
 | --- | --- | --- |
-| GET | `/api/artworks` | Công khai: `sellerId`, `sellerSlug`, `tag` (slug), `q`, `listingType`, `sort`, `page`, `pageSize` |
+| GET | `/api/artworks` | Công khai: `sellerId`, `sellerSlug`, `tag` (slug), `tags` (nhiều slug, có ít nhất một), `q`, `listingType`, `minPrice` / `maxPrice` (VND), `orientation` (portrait \| landscape \| square), `size` (small \| medium \| large \| xlarge \| oversized, theo cạnh dài nhất), `sort` (… \| popular), `page`, `pageSize` |
 | GET | `/api/artworks/:id` | Công khai (chủ tác phẩm xem trước được cả bản nháp) |
 | GET | `/api/artworks/mine` | (seller) Kho: `status` (mặc định ẩn archived, `all`), `folderId` (uuid / `none`), `tagId`, `q`, `sort` + `counts` theo trạng thái |
 | GET | `/api/artworks/mine/:id` | (seller) |
@@ -243,7 +245,79 @@ Backend **kiểm lại** file bằng Admin API của Cloudinary (định dạng,
 hoặc vượt giới hạn mỗi ngày) bị xóa khỏi Cloudinary ngay. Seed tạo 4 moment ảnh mẫu cho `lan.nguyen` và `minh.tran` (1 đã hết hạn)
 khi có `CLOUDINARY_*`.
 
-## Thêm tính năng cho service khác (ví dụ commerce)
+## Commerce: giỏ hàng, đặt hàng, thanh toán (`/api/cart`, `/api/orders`, `/api/seller-orders`)
+
+### Luồng mua
+
+```text
+Giỏ hàng ──POST /orders──► đơn "chờ thanh toán" (stage: reserving), tách theo nghệ sĩ, phí sàn PLATFORM_FEE_PERCENT
+   │ commerce.order.created
+   ▼
+catalog giữ hàng (tất cả hoặc không gì; trừ quantity_available; hết thì "Hết hàng")
+   ├─ catalog.reservation.succeeded ─► commerce tạo link PayOS / URL VNPay (hoặc trang giả lập) ─► stage: awaiting_payment
+   └─ catalog.reservation.failed ────► đơn bị hủy, cancelReason = "<tên tranh>: <lý do>"
+   ▼
+Webhook PayOS / IPN VNPay (kiểm chữ ký) / người mua quay về (PayOS: /orders/:id/payment/refresh, VNPay: /payments/vnpay/return) / giả lập
+   │ commerce.order.paid ─► catalog chốt giữ hàng
+   ▼
+Đơn bán của từng nghệ sĩ: confirmed → ship (đơn vị vận chuyển + mã vận đơn) → delivered (nghệ sĩ hoặc người mua)
+   └─ mọi phần đã giao ⇒ đơn "Hoàn tất"
+Quá hạn ORDER_PAYMENT_TTL_MINUTES (job 30 giây) hoặc người mua hủy ⇒ commerce.order.cancelled ⇒ catalog nhả hàng
+```
+
+Giỏ hàng và bước kiểm tra trước khi đặt dùng **bản sao** tác phẩm trong commerce (`artwork_summaries`, nghe `catalog.artwork.*`);
+quyết định cuối cùng là catalog khi giữ hàng, nên hai người mua cùng lúc tác phẩm độc bản thì chỉ một người giữ được.
+
+### API
+
+| Method | Đường dẫn | Mô tả |
+| --- | --- | --- |
+| GET | `/api/cart` | Giỏ nhóm theo nghệ sĩ: `{groups[{seller, items[{artworkId, unitPrice, quantity, available, problem}], subtotal}], itemCount, subtotal, hasProblems}` |
+| POST | `/api/cart/items` | `{artworkId, quantity?}`. 400 nếu là tranh của mình, không mở bán, hết hàng, vượt số lượng |
+| PATCH / DELETE | `/api/cart/items/:artworkId` | Sửa số lượng `{quantity}` / bỏ khỏi giỏ |
+| POST | `/api/orders` | `{shippingAddress{fullName, phone, line1, ward?, district?, province}, buyerNote?, items?}` — bỏ `items` = đặt cả giỏ. 409 `{message, problems[]}` nếu có món không mua được |
+| GET | `/api/orders?status=&page=` · `/api/orders/:id` | Đơn mua của tôi; `stage`: reserving · awaiting_payment · paid · completed · cancelled; `payment{mode, checkoutUrl, qrCode, orderCode, expiresAt}` |
+| POST | `/api/orders/:id/cancel` | Hủy đơn chờ thanh toán (hủy luôn link PayOS) |
+| POST | `/api/orders/:id/payment/refresh` | Hỏi lại PayOS (khi người mua quay về; máy local không nhận được webhook) |
+| GET | `/api/payments/config` | `{mode: 'payos' \| 'vnpay' \| 'mock' \| 'disabled'}` — cổng dùng cho lần thanh toán mới |
+| POST | `/api/webhooks/payos` | Webhook PayOS (công khai, kiểm chữ ký bằng `PAYOS_CHECKSUM_KEY`, ghi `payment_webhook_events`, chống xử lý trùng) |
+| GET | `/api/webhooks/vnpay` | IPN VNPay (công khai, kiểm chữ ký bằng `VNPAY_HASH_SECRET`). Trả `{RspCode, Message}`: 00 · 01 không có giao dịch · 02 đã xử lý · 04 sai số tiền · 97 sai chữ ký |
+| POST | `/api/payments/vnpay/return` | `{params: {vnp_*...}}` — web gửi nguyên tham số VNPay trả về; kiểm chữ ký rồi xử lý như IPN. Trả `{orderId, success, message}` |
+| POST | `/api/payments/mock/:orderId/pay` | Chỉ ở chế độ giả lập: người mua bấm "Đã thanh toán" |
+| GET | `/api/seller-orders?status=confirmed\|shipped\|delivered` | Đơn bán (đã thanh toán) của nghệ sĩ, kèm địa chỉ giao hàng và `counts` theo trạng thái |
+| POST | `/api/seller-orders/:id/ship` | `{carrier, trackingNumber}` |
+| POST | `/api/seller-orders/:id/deliver` | Nghệ sĩ hoặc người mua xác nhận đã giao / đã nhận |
+
+### Chọn cổng thanh toán
+
+`PAYMENT_PROVIDER=auto` (mặc định): đủ khóa PayOS ⇒ PayOS; không thì đủ khóa VNPay ⇒ VNPay; không thì giả lập
+(nếu `PAYMENT_MOCK_ENABLED=true`). Đặt `payos` / `vnpay` / `mock` để ép một cổng. Mỗi lần thanh toán lưu cổng của nó
+(`payments.provider`), nên đổi cổng không ảnh hưởng đơn đang chờ.
+
+- **Giả lập**: link thanh toán trỏ tới trang `/payments/mock/:orderId` của web, có nút "Đã thanh toán". Đủ để demo trọn luồng.
+
+### VNPay (sandbox, không cần CCCD)
+
+1. Đăng ký tại https://sandbox.vnpayment.vn/devreg/ — email gửi về `vnp_TmnCode`, `vnp_HashSecret`.
+2. Điền `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` vào `be/.env`, khởi động lại commerce.
+3. Đặt hàng ⇒ "Thanh toán qua VNPay" ⇒ trang VNPay sandbox, chọn ngân hàng NCB và dùng thẻ test VNPay cung cấp
+   (trang https://sandbox.vnpayment.vn/apis/vnpay-demo/).
+4. VNPay chuyển về `WEB_ORIGIN/payments/vnpay/return`; web gửi tham số lên server để kiểm chữ ký và ghi nhận
+   (cách này chạy được ở máy local). IPN `https://<domain công khai>/api/webhooks/vnpay` khai báo trong trang quản trị
+   merchant sandbox nếu muốn server tự nhận kết quả (local thì cần ngrok).
+
+Kết quả: thành công ⇒ đơn đã thanh toán · người mua hủy (24) / hết hạn (11) ⇒ hủy đơn, nhả hàng ·
+lỗi khác (sai OTP, thiếu số dư...) ⇒ lần thanh toán đó `failed`, tự tạo URL mới cho cùng đơn để trả lại.
+URL ký HMAC-SHA512 giống code mẫu VNPay (đã đối chiếu với thư viện npm `vnpay`).
+
+### PayOS
+
+- Có khóa ⇒ gọi PayOS thật (`POST /v2/payment-requests`, chữ ký HMAC-SHA256 như thư viện chính thức `@payos/node`).
+  Khai báo webhook `https://<domain>/api/webhooks/payos` trong my.payos.vn; khi chạy local, web tự gọi
+  `/payment/refresh` lúc người mua quay về nên vẫn cập nhật được.
+- Tiền về khi đơn đã hủy (quá hạn) ⇒ đơn giữ nguyên trạng thái hủy, webhook được ghi `failed` để hoàn tiền thủ công.
+
+## Thêm tính năng cho service khác
 
 1. Viết entity theo đúng bảng trong `docs/database/schema-entities.md`.
 2. `npm run migrate -- catalog generate AddArtworks` → kiểm tra file sinh ra → `npm run migrate -- catalog run`.
@@ -251,6 +325,19 @@ khi có `CLOUDINARY_*`.
 4. Nhận event: `rabbit.subscribe({ queue: 'catalog.commerce-events', routingKeys: ['commerce.order.*'], handler })`
    và bọc xử lý trong `inbox.processOnce(envelope.id, 'catalog.reserve', ...)`.
 5. Sửa schema thì sửa `docs/database/tools/schema_spec.py` rồi chạy `npm run docs:db` ở thư mục gốc.
+
+## API Social: tym / like (`/api/reactions`)
+
+Like tác phẩm, moment, bình luận (`targetType`: `artwork` | `moment` | `comment`). Mỗi người 1 lượt / 1 đối tượng.
+Mỗi thay đổi ghi outbox `social.reaction.changed` mang số đếm mới → catalog cập nhật `artworks.like_count`;
+moment và bình luận lưu số ngay tại social (`moments.reaction_count`, `comments.reaction_count`).
+
+| Method | Đường dẫn | Quyền | Trả về |
+| --- | --- | --- | --- |
+| PUT | `/api/reactions/:targetType/:targetId` | Đăng nhập | `{liked: true, count}` (tym lại không tăng) |
+| DELETE | `/api/reactions/:targetType/:targetId` | Đăng nhập | `{liked: false, count}` (đối tượng đã gỡ vẫn bỏ tym được) |
+| GET | `/api/reactions/:targetType/:targetId` | Công khai | `{liked, count}` |
+| POST | `/api/reactions/status` | Công khai | `{targetType, ids: [1–100 uuid]}` → `{[id]: {liked, count}}` |
 
 ## API Social: bình luận (`/api/comments`)
 

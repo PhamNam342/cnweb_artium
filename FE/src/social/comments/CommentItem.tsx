@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Menu } from '../../components/Menu';
+import { LikeButton } from '../reactions/LikeButton';
 import { UserChip } from '../UserChip';
 import { CommentComposer } from './CommentComposer';
 import type { Comment } from './types';
@@ -112,10 +113,12 @@ export function CommentItem({
           {/* React tự escape: chỉ hiển thị dạng text, không dùng dangerouslySetInnerHTML */}
           <p className="comment__body">{c.content}</p>
           <div className="comment__actions">
-            {/* Thay bằng <LikeButton size="sm" /> khi issue 01 (Like) được gộp */}
-            <span className="comment__likes" aria-label={`${c.likeCount} lượt thích`}>
-              ♥ {c.likeCount}
-            </span>
+            <LikeButton
+              targetType="comment"
+              targetId={c.id}
+              initial={{ liked: c.likedByMe, count: c.likeCount }}
+              size="sm"
+            />
             {canReply && (
               <button type="button" className="btn-link" onClick={() => onReply(c)}>
                 Trả lời

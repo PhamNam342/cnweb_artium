@@ -15,7 +15,25 @@ import type { CreateMomentBody, Moment, MomentMediaType, MomentUploadTicket, Pag
  */
 const MOCK = import.meta.env.VITE_SOCIAL_MOCK === 'true';
 
-export const reactionsApi = {};
+/** Đối tượng like ("tym") được: tác phẩm, moment, bình luận. */
+export type LikeTargetType = 'artwork' | 'moment' | 'comment';
+export interface ReactionState {
+  liked: boolean;
+  count: number;
+}
+
+export const reactionsApi = {
+  get: (type: LikeTargetType, id: string) => api<ReactionState>(`/reactions/${type}/${id}`),
+  like: (type: LikeTargetType, id: string) =>
+    api<ReactionState>(`/reactions/${type}/${id}`, { method: 'PUT' }),
+  unlike: (type: LikeTargetType, id: string) =>
+    api<ReactionState>(`/reactions/${type}/${id}`, { method: 'DELETE' }),
+  /** Nhiều đối tượng trong 1 request (thẻ trang Khám phá, feed). Tối đa 100 id. */
+  status: (type: LikeTargetType, ids: string[]) =>
+    api<Record<string, ReactionState>>('/reactions/status', {
+      body: { targetType: type, ids },
+    }),
+};
 
 export interface CommentListQuery {
   targetType: CommentTargetType;

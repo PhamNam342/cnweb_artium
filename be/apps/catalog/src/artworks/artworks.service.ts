@@ -32,6 +32,7 @@ import {
 } from './artwork-rules';
 import {
   ArtworkSort,
+  SIZE_BUCKETS,
   InventoryQueryDto,
   PublicArtworkQueryDto,
 } from './dto/artwork-query.dto';
@@ -382,6 +383,31 @@ export class ArtworksService {
         { tag: q.tag },
       );
     }
+    if (q.tags?.length) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM artwork_tags at2 JOIN tags t2 ON t2.id = at2.tag_id
+                 WHERE at2.artwork_id = a.id AND t2.slug IN (:...tags))`,
+        { tags: q.tags },
+      );
+    }
+    if (q.minPrice !== undefined)
+      qb.andWhere('a.price >= :minPrice', { minPrice: q.minPrice });
+    if (q.maxPrice !== undefined)
+      qb.andWhere('a.price <= :maxPrice', { maxPrice: q.maxPrice });
+    if (q.orientation) {
+      const ratio = 'a.width_cm / NULLIF(a.height_cm, 0)';
+      qb.andWhere('a.width_cm > 0 AND a.height_cm > 0');
+      if (q.orientation === 'square')
+        qb.andWhere(`${ratio} BETWEEN 0.95 AND 1.05`);
+      else if (q.orientation === 'landscape') qb.andWhere(`${ratio} > 1.05`);
+      else qb.andWhere(`${ratio} < 0.95`);
+    }
+    if (q.size) {
+      const [lo, hi] = SIZE_BUCKETS[q.size];
+      const longest = 'GREATEST(a.width_cm, a.height_cm)';
+      qb.andWhere(`${longest} >= :sizeLo`, { sizeLo: lo });
+      if (hi !== null) qb.andWhere(`${longest} < :sizeHi`, { sizeHi: hi });
+    }
     this.applyCommonFilters(qb, q.q, q.listingType);
     this.applySort(qb, q.sort === 'updated' ? 'newest' : q.sort, true);
     const [rows, total] = await qb
@@ -637,6 +663,11 @@ export class ArtworksService {
       case 'price_desc':
         qb.orderBy('a.price', 'DESC', 'NULLS LAST');
         break;
+      case 'popular':
+        qb.orderBy('a.likeCount', 'DESC')
+          .addOrderBy('a.commentCount', 'DESC')
+          .addOrderBy(created, 'DESC');
+        break;
       default:
         qb.orderBy(created, 'DESC');
     }
@@ -682,7 +713,8 @@ export class ArtworksService {
     );
   }
 
-  private async emit(
+  /** Ghi event snapshot tác phẩm vào outbox (dùng cả ở ReservationsService). */
+  async emit(
     m: EntityManager,
     a: Artwork,
     type: string,

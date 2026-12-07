@@ -75,6 +75,10 @@ export interface SellerProfileUpsertedPayload {
 }
 
 export const CatalogEvents = {
+  /** Đã giữ đủ hàng cho đơn (commerce tạo link thanh toán). */
+  ReservationSucceeded: 'catalog.reservation.succeeded',
+  /** Không giữ được hàng (hết hàng, đổi giá, ngừng bán...) => commerce hủy đơn. */
+  ReservationFailed: 'catalog.reservation.failed',
   ArtworkPublished: 'catalog.artwork.published',
   ArtworkUpdated: 'catalog.artwork.updated',
   /** Gỡ khỏi công khai: unpublish, lưu trữ hoặc xóa (xem field reason). */
@@ -110,4 +114,73 @@ export interface SocialCountChangedPayload {
   targetId: string;
   targetOwnerId: string;
   count: number;
+}
+
+/* ------------------------------- Commerce ------------------------------- */
+
+export const CommerceEvents = {
+  /** Đơn mới (chờ thanh toán) => catalog giữ hàng. */
+  OrderCreated: 'commerce.order.created',
+  /** Đã thanh toán => catalog chốt giữ hàng. */
+  OrderPaid: 'commerce.order.paid',
+  /** Hủy (người mua hủy, hết hạn thanh toán, không giữ được hàng) => catalog nhả hàng. */
+  OrderCancelled: 'commerce.order.cancelled',
+  SellerOrderShipped: 'commerce.seller_order.shipped',
+  SellerOrderDelivered: 'commerce.seller_order.delivered',
+} as const;
+
+export interface OrderLinePayload {
+  artworkId: string;
+  sellerId: string;
+  quantity: number;
+  /** Giá (VND) người mua thấy lúc đặt; catalog từ chối nếu giá hiện tại khác. */
+  unitPrice: number;
+}
+
+export interface OrderCreatedPayload {
+  orderId: string;
+  orderNumber: string;
+  buyerId: string;
+  items: OrderLinePayload[];
+  /** Hạn thanh toán (ISO) — hạn giữ hàng. */
+  expiresAt: string;
+}
+
+export interface OrderPaidPayload {
+  orderId: string;
+  orderNumber: string;
+  buyerId: string;
+  totalAmount: number;
+  paidAt: string;
+  items: OrderLinePayload[];
+  sellerIds: string[];
+}
+
+export interface OrderCancelledPayload {
+  orderId: string;
+  orderNumber: string;
+  buyerId: string;
+  reason: string;
+  items: OrderLinePayload[];
+}
+
+export interface ReservationProblem {
+  artworkId: string;
+  reason: string;
+}
+
+export interface ReservationResultPayload {
+  orderId: string;
+  /** Chỉ có khi thất bại. */
+  problems?: ReservationProblem[];
+}
+
+export interface SellerOrderShipmentPayload {
+  sellerOrderId: string;
+  orderId: string;
+  orderNumber: string;
+  buyerId: string;
+  sellerId: string;
+  carrier?: string | null;
+  trackingNumber?: string | null;
 }

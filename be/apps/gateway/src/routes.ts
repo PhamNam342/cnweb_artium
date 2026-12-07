@@ -29,11 +29,13 @@ export const ROUTES: ServiceRoute[] = [
     prefixes: [
       '/api/cart',
       '/api/orders',
+      '/api/seller-orders',
       '/api/payments',
       '/api/promotions',
       '/api/invoices',
       '/api/payouts',
       '/api/webhooks/payos',
+      '/api/webhooks/vnpay',
     ],
   },
   {

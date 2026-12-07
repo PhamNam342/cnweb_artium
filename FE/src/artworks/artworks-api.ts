@@ -25,8 +25,15 @@ export interface InventoryQuery {
 export interface PublicQuery {
   q?: string;
   tag?: string;
+  /** Nhiều slug: tác phẩm có ít nhất một tag. */
+  tags?: string[];
   listingType?: string;
   sellerSlug?: string;
+  sellerId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  orientation?: string;
+  size?: string;
   sort?: string;
   page?: number;
   pageSize?: number;
@@ -40,8 +47,14 @@ export const publicApi = {
       query: {
         q: q.q,
         tag: q.tag,
+        tags: q.tags?.length ? q.tags.join(',') : undefined,
         listingType: q.listingType,
         sellerSlug: q.sellerSlug,
+        sellerId: q.sellerId,
+        minPrice: q.minPrice !== undefined ? String(q.minPrice) : undefined,
+        maxPrice: q.maxPrice !== undefined ? String(q.maxPrice) : undefined,
+        orientation: q.orientation,
+        size: q.size,
         sort: q.sort,
         page: q.page ? String(q.page) : undefined,
         pageSize: q.pageSize ? String(q.pageSize) : undefined,
