@@ -938,15 +938,19 @@ Thông báo in-app (thay activity_feeds + notification_history cũ).
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
 | `user_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
-| `type` | `varchar(64)` | NOT NULL | VD: order.paid, social.followed |
+| `actor_id` | `uuid` | REF → `identity.users`, NULL | người thực hiện hành động (null với hệ thống) |
+| `type` | `varchar(64)` | NOT NULL | social.reaction.created \| social.comment.created \| social.comment.replied \| social.followed \| order.paid \| seller_order.shipped |
+| `target_type` | `varchar(32)` | NULL | artwork \| moment \| comment \| user \| order \| seller_order |
+| `target_id` | `uuid` | NULL | id đối tượng liên quan để chặn trùng + lọc |
 | `title` | `varchar(255)` | NOT NULL |  |
 | `body` | `text` | NULL |  |
-| `data` | `jsonb` | NOT NULL, DEFAULT `'{}'` | deep-link: {orderId, artworkId...} |
+| `data` | `jsonb` | NOT NULL, DEFAULT `'{}'` | deep-link: {artworkId, momentId, commentId, orderId, sellerSlug...} |
 | `read_at` | `timestamptz` | NULL |  |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
 - **Index:** `(user_id, created_at)`
 - **Index:** `(user_id) WHERE read_at IS NULL`
+- **Index:** `UNIQUE (user_id, type, actor_id, target_type, target_id) WHERE type IN ('social.reaction.created', 'social.followed')`
 
 ### `email_deliveries`
 

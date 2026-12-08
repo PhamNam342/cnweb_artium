@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { useCartCount } from '../commerce/cart-store';
+import { NotificationBell } from '../social/notifications/NotificationBell';
 import { Icon } from './Icon';
 import { UserMenu } from './UserMenu';
 
@@ -49,6 +50,7 @@ export function AppHeader() {
             <span className="cart-link__count">{cartCount > 99 ? '99+' : cartCount}</span>
           )}
         </Link>
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>

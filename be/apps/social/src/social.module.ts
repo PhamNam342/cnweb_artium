@@ -11,12 +11,13 @@ import { socialEnvSchema } from './config/social-env';
 import { CommentsModule } from './comments/comments.module';
 import { FollowsModule } from './follows/follows.module';
 import { MomentsModule } from './moments/moments.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { ReactionsModule } from './reactions/reactions.module';
 import { SummariesModule } from './summaries/summaries.module';
 import { TargetsModule } from './targets/targets.module';
 
 /**
- * Social service: theo dõi, like, bình luận, moments.
+ * Social service: theo dõi, like, bình luận, moments, thông báo.
  * Nền tảng (issue 00): projection user_summaries / artwork_summaries + TargetRegistry.
  * Schema: docs/database/schema-entities.md, mục "Social Service".
  */
@@ -32,6 +33,7 @@ import { TargetsModule } from './targets/targets.module';
     StorageModule,
     SummariesModule,
     TargetsModule,
+    NotificationsModule,
     CommentsModule,
     FollowsModule,
     MomentsModule,

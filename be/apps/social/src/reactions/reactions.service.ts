@@ -4,6 +4,14 @@ import { OutboxService } from '@app/database';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
+import { Comment } from '../comments/comment.entity';
+import { Moment } from '../moments/entities/moment.entity';
+import { NotificationTypes } from '../notifications/notification.entity';
+import {
+  NotificationsService,
+  truncateSnippet,
+} from '../notifications/notifications.service';
+import { ArtworkSummary } from '../summaries/artwork-summary.entity';
 import { TargetRegistry } from '../targets/target-registry';
 import {
   LIKEABLE_TYPES,
@@ -22,6 +30,7 @@ export class ReactionsService {
     @InjectDataSource() private readonly ds: DataSource,
     private readonly registry: TargetRegistry,
     private readonly outbox: OutboxService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   like(user: AuthUser, type: string, id: string): Promise<ReactionState> {
@@ -35,7 +44,10 @@ export class ReactionsService {
         [user.id, t, id, info.ownerId],
       );
       const count = await this.count(m, t, id);
-      if (inserted.length) await this.sync(m, t, id, info.ownerId, count);
+      if (inserted.length) {
+        await this.sync(m, t, id, info.ownerId, count);
+        await this.notifyLike(m, user.id, t, id, info.ownerId);
+      }
       return { liked: true, count };
     });
   }
@@ -128,6 +140,54 @@ export class ReactionsService {
         targetOwnerId: ownerId,
         count,
       } satisfies SocialCountChangedPayload,
+    });
+  }
+
+  private async notifyLike(
+    m: EntityManager,
+    actorId: string,
+    targetType: LikeableType,
+    targetId: string,
+    ownerId: string,
+  ): Promise<void> {
+    if (actorId === ownerId) return;
+    const actor = await this.notifications.actorSummary(m, actorId);
+    let title = `${actor.fullName} đã thích tác phẩm của bạn`;
+    let body: string | null = null;
+    const data: Record<string, unknown> = {};
+
+    if (targetType === 'artwork') {
+      const art = await m.findOne(ArtworkSummary, {
+        where: { artworkId: targetId },
+      });
+      body = art?.title ?? null;
+      data.artworkId = targetId;
+    } else if (targetType === 'moment') {
+      const moment = await m.findOne(Moment, { where: { id: targetId } });
+      title = `${actor.fullName} đã thích moment của bạn`;
+      body = truncateSnippet(moment?.caption);
+      data.momentId = targetId;
+    } else {
+      const comment = await m.findOne(Comment, { where: { id: targetId } });
+      title = `${actor.fullName} đã thích bình luận của bạn`;
+      body = truncateSnippet(comment?.content);
+      data.commentId = targetId;
+      if ((comment?.targetType as string) === 'artwork') {
+        data.artworkId = comment!.targetId;
+      } else if ((comment?.targetType as string) === 'moment') {
+        data.momentId = comment!.targetId;
+      }
+    }
+
+    await this.notifications.create(m, {
+      userId: ownerId,
+      actorId,
+      type: NotificationTypes.ReactionCreated,
+      targetType,
+      targetId,
+      title,
+      body,
+      data,
     });
   }
 }

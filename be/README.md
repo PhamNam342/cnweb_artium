@@ -372,3 +372,18 @@ Theo dõi hoặc bỏ theo dõi người dùng (nghệ sĩ và nhà sưu tầm).
 
 - `FollowsService` export `followeeIds(me)` và `followeeIdsSubquery(qb, meParam)` cho feed moment (#05).
 - Seed (`npm run seed`) tạo sẵn: `buyer@artium.vn` theo dõi `lan.nguyen` và `minh.tran`; hai nghệ sĩ theo dõi lẫn nhau.
+
+## API Social: thông báo (`/api/notifications`)
+
+Thông báo in-app khi có tương tác xã hội (tạo cùng transaction với like/bình luận/trả lời/theo dõi) và đơn hàng (nghe `commerce.order.paid` và `commerce.seller_order.shipped` qua RabbitMQ + inbox). Swagger: `http://localhost:3004/docs`.
+
+| Method | Đường dẫn | Quyền | Ghi chú |
+| --- | --- | --- | --- |
+| GET | `/api/notifications?page&pageSize` | Đăng nhập | Danh sách mới nhất trước, kèm `actor` mới nhất từ `user_summaries` |
+| GET | `/api/notifications/unread-count` | Đăng nhập | `{count}` số thông báo chưa đọc |
+| PATCH | `/api/notifications/:id/read` | Đăng nhập | Đánh dấu 1 thông báo đã đọc → `{id, readAt, unreadCount}` |
+| POST | `/api/notifications/read-all` | Đăng nhập | Đánh dấu tất cả đã đọc → `{updatedCount, unreadCount: 0}` |
+
+- Loại thông báo (`type`): `social.reaction.created`, `social.comment.created`, `social.comment.replied`, `social.followed`, `order.paid` (cho người bán), `seller_order.shipped` (cho người mua).
+- Tự tương tác không sinh thông báo. Tym và theo dõi có unique partial index `(user_id, type, actor_id, target_type, target_id)` nên lặp lại không sinh thông báo trùng.
+- Seed (`npm run seed`) tạo 4 thông báo mẫu cho `lan.nguyen` và `minh.tran`.

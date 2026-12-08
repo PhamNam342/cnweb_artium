@@ -5,7 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  ObjectLiteral,
+  SelectQueryBuilder,
+} from 'typeorm';
+import { NotificationTypes } from '../notifications/notification.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 import { UserSummary } from '../summaries/user-summary.entity';
 import {
   FollowActionView,
@@ -25,25 +32,44 @@ interface FollowListRow {
 
 @Injectable()
 export class FollowsService {
-  constructor(@InjectDataSource() private readonly ds: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly ds: DataSource,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async follow(me: AuthUser, userId: string): Promise<FollowActionView> {
     if (me.id === userId) {
       throw new BadRequestException('Bạn không thể tự theo dõi mình');
     }
-    const target = await this.ds
-      .getRepository(UserSummary)
-      .findOneBy({ userId });
-    if (!target) {
-      throw new NotFoundException('Không tìm thấy người dùng');
-    }
-    await this.ds.query(
-      `INSERT INTO follows (follower_id, followee_id)
-       VALUES ($1, $2)
-       ON CONFLICT (follower_id, followee_id) DO NOTHING`,
-      [me.id, userId],
-    );
-    const followerCount = await this.countFollowers(userId);
+    const followerCount = await this.ds.transaction(async (m) => {
+      const target = await m.findOneBy(UserSummary, { userId });
+      if (!target) {
+        throw new NotFoundException('Không tìm thấy người dùng');
+      }
+      const inserted = await m.query<{ follower_id: string }[]>(
+        `INSERT INTO follows (follower_id, followee_id)
+         VALUES ($1, $2)
+         ON CONFLICT (follower_id, followee_id) DO NOTHING
+         RETURNING follower_id`,
+        [me.id, userId],
+      );
+      if (inserted.length) {
+        const actor = await this.notifications.actorSummary(m, me.id);
+        await this.notifications.create(m, {
+          userId,
+          actorId: me.id,
+          type: NotificationTypes.Followed,
+          targetType: 'user',
+          targetId: userId,
+          title: `${actor.fullName} đã bắt đầu theo dõi bạn`,
+          data: {
+            actorId: me.id,
+            ...(actor.sellerSlug ? { sellerSlug: actor.sellerSlug } : {}),
+          },
+        });
+      }
+      return this.countFollowers(userId, m);
+    });
     return { following: true, followerCount };
   }
 
@@ -123,8 +149,11 @@ export class FollowsService {
       .getQuery();
   }
 
-  private async countFollowers(userId: string): Promise<number> {
-    const [row] = await this.ds.query<{ count: number }[]>(
+  private async countFollowers(
+    userId: string,
+    m: EntityManager = this.ds.manager,
+  ): Promise<number> {
+    const [row] = await m.query<{ count: number }[]>(
       `SELECT COUNT(*)::int AS count FROM follows WHERE followee_id = $1`,
       [userId],
     );

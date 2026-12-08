@@ -125,6 +125,8 @@ export const CommerceEvents = {
   OrderPaid: 'commerce.order.paid',
   /** Hủy (người mua hủy, hết hạn thanh toán, không giữ được hàng) => catalog nhả hàng. */
   OrderCancelled: 'commerce.order.cancelled',
+  /** Đã hoàn tiền cho người mua. */
+  OrderRefunded: 'commerce.order.refunded',
   SellerOrderShipped: 'commerce.seller_order.shipped',
   SellerOrderDelivered: 'commerce.seller_order.delivered',
 } as const;
@@ -164,6 +166,14 @@ export interface OrderCancelledPayload {
   items: OrderLinePayload[];
 }
 
+export interface OrderRefundedPayload {
+  orderId: string;
+  orderNumber: string;
+  buyerId: string;
+  totalAmount: number;
+  refundedAt: string;
+}
+
 export interface ReservationProblem {
   artworkId: string;
   reason: string;
@@ -183,4 +193,11 @@ export interface SellerOrderShipmentPayload {
   sellerId: string;
   carrier?: string | null;
   trackingNumber?: string | null;
+}
+
+export interface SellerOrderDeliveredPayload extends SellerOrderShipmentPayload {
+  /** Người xác nhận đã giao: người mua hoặc nghệ sĩ. */
+  confirmedById: string;
+  /** Tất cả phần đơn đã giao và đơn mua đã chuyển sang hoàn tất. */
+  orderCompleted: boolean;
 }
