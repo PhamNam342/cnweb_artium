@@ -119,12 +119,11 @@ export class CommerceNotificationsConsumer implements OnApplicationBootstrap {
       targetType: 'order',
       targetId: p.orderId,
       title: `Đơn hàng #${p.orderNumber} đã được hoàn tiền`,
-      body: `Số tiền hoàn: ${p.totalAmount.toLocaleString('vi-VN')} ₫`,
+      body: `Số tiền hoàn: ${p.amount.toLocaleString('vi-VN')} ₫`,
       data: {
         orderId: p.orderId,
         orderNumber: p.orderNumber,
-        totalAmount: p.totalAmount,
-        refundedAt: p.refundedAt,
+        amount: p.amount,
       },
     });
   }
