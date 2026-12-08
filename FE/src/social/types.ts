@@ -66,3 +66,50 @@ export interface CreateMomentBody {
   caption?: string;
   artworkIds?: string[];
 }
+
+/* ---------------- Notifications ---------------- */
+
+export type NotificationType =
+  | 'social.reaction.created'
+  | 'social.comment.created'
+  | 'social.comment.replied'
+  | 'social.followed'
+  | 'artist.artwork.published'
+  | 'followed_artist.artwork.published'
+  | 'order.paid'
+  | 'buyer.order.confirmed'
+  | 'buyer.order.delivered'
+  | 'seller.order.delivered'
+  | 'seller.order.completed'
+  | 'order.completed'
+  | 'order.cancelled'
+  | 'order.refunded'
+  | 'seller_order.shipped';
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType | string;
+  targetType: string | null;
+  targetId: string | null;
+  title: string;
+  body: string | null;
+  data: Record<string, unknown>;
+  actor: UserSummary | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface UnreadCountResult {
+  count: number;
+}
+
+export interface MarkReadResult {
+  id: string;
+  readAt: string;
+  unreadCount: number;
+}
+
+export interface MarkAllReadResult {
+  updatedCount: number;
+  unreadCount: number;
+}

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { SummariesModule } from '../summaries/summaries.module';
 import { TargetsModule } from '../targets/targets.module';
 import { Comment } from './comment.entity';
@@ -15,6 +16,7 @@ import { CommentsService } from './comments.service';
     TypeOrmModule.forFeature([Comment]),
     SummariesModule,
     TargetsModule,
+    NotificationsModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1000 }]),
   ],
   controllers: [CommentsController],

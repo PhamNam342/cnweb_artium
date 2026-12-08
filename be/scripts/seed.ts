@@ -984,6 +984,121 @@ async function seedFollows(): Promise<void> {
   }
 }
 
+/**
+ * Thông báo mẫu cho tài khoản nghệ sĩ (lan.nguyen) và người mua (buyer):
+ * follow, tym tác phẩm, bình luận, trả lời.
+ */
+async function seedNotifications(): Promise<void> {
+  const url = process.env.SOCIAL_DATABASE_URL;
+  if (!url) return;
+  const idx = ARTWORKS.findIndex((a) => a.title === 'Phố cổ mùa thu');
+  const artworkId = seedUuid('9', idx + 1);
+  const socialDs = await new DataSource({ type: 'postgres', url }).initialize();
+  try {
+    const ago = (min: number) => new Date(Date.now() - min * 60_000);
+    const items: Array<{
+      id: string;
+      userId: string;
+      actorId: string;
+      type: string;
+      targetType: string;
+      targetId: string;
+      title: string;
+      body: string | null;
+      data: Record<string, unknown>;
+      readAt: Date | null;
+      createdAt: Date;
+    }> = [
+      {
+        id: seedUuid('d', 1),
+        userId: U.lan,
+        actorId: U.collector,
+        type: 'social.followed',
+        targetType: 'user',
+        targetId: U.lan,
+        title: 'Lê Hoàng Anh đã bắt đầu theo dõi bạn',
+        body: null,
+        data: { actorId: U.collector },
+        readAt: ago(90),
+        createdAt: ago(120),
+      },
+      {
+        id: seedUuid('d', 2),
+        userId: U.lan,
+        actorId: U.collector,
+        type: 'social.reaction.created',
+        targetType: 'artwork',
+        targetId: artworkId,
+        title: 'Lê Hoàng Anh đã thích tác phẩm của bạn',
+        body: 'Phố cổ mùa thu',
+        data: { artworkId },
+        readAt: null,
+        createdAt: ago(45),
+      },
+      {
+        id: seedUuid('d', 3),
+        userId: U.lan,
+        actorId: U.minh,
+        type: 'social.comment.created',
+        targetType: 'artwork',
+        targetId: artworkId,
+        title: 'Trần Đức Minh đã bình luận tác phẩm "Phố cổ mùa thu"',
+        body: 'Bố cục góc phố Hàng Mã rất có hồn. Bạn vẽ mất bao lâu vậy?',
+        data: { artworkId, commentId: seedUuid('b', 2) },
+        readAt: null,
+        createdAt: ago(15),
+      },
+      {
+        id: seedUuid('d', 4),
+        userId: U.minh,
+        actorId: U.lan,
+        type: 'social.comment.replied',
+        targetType: 'comment',
+        targetId: seedUuid('b', 2),
+        title: 'Nguyễn Thị Lan đã trả lời bình luận của bạn',
+        body: 'Cảm ơn bạn, mình làm khoảng 3 tuần với nhiều lớp sơn.',
+        data: {
+          artworkId,
+          commentId: seedUuid('b', 5),
+          parentId: seedUuid('b', 2),
+        },
+        readAt: null,
+        createdAt: ago(10),
+      },
+    ];
+    await socialDs.query(
+      `DELETE FROM notifications WHERE id::text LIKE '00000000-0000-4000-d000-%'`,
+    );
+    for (const n of items) {
+      await socialDs.query(
+        `INSERT INTO notifications (id, user_id, actor_id, type, target_type, target_id, title, body, data, read_at, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
+         ON CONFLICT DO NOTHING`,
+        [
+          n.id,
+          n.userId,
+          n.actorId,
+          n.type,
+          n.targetType,
+          n.targetId,
+          n.title,
+          n.body,
+          JSON.stringify(n.data),
+          n.readAt,
+          n.createdAt,
+        ],
+      );
+    }
+    console.log(`  ${items.length} thông báo mẫu`);
+  } catch (e) {
+    console.log(
+      `  ⚠ Không tạo được thông báo mẫu (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await socialDs.destroy();
+  }
+}
+
 async function main(): Promise<void> {
   const identityDs = await new DataSource({
     type: 'postgres',
@@ -1009,6 +1124,8 @@ async function main(): Promise<void> {
     await seedFollows();
     console.log('▶ social: lượt tym mẫu');
     await seedReactions(catalogDs);
+    console.log('▶ social: thông báo mẫu');
+    await seedNotifications();
     console.log('▶ commerce: đồng bộ tác phẩm + nghệ sĩ cho giỏ hàng');
     await syncCommerce(identityDs, catalogDs);
 

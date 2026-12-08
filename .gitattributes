@@ -1,0 +1,25 @@
+# Giữ LF cho mọi file text, kể cả khi checkout trên Windows.
+# Lý do: Prettier cấu hình endOfLine=lf, và các script dưới đây chạy trong
+# container Linux — nếu bị CRLF sẽ lỗi "bad interpreter: /bin/bash^M".
+* text=auto eol=lf
+
+# Bắt buộc LF (chạy trên Linux / trong Docker)
+*.sh text eol=lf
+.husky/* text eol=lf
+docker/** text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
+
+# File nhị phân: không đụng vào
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.svg text eol=lf
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary
+*.node binary

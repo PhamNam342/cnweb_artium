@@ -1,6 +1,10 @@
 import type { AuthUser, Page } from '@app/common';
 import { toPage } from '@app/common';
-import { CommerceEvents, SellerOrderShipmentPayload } from '@app/contracts';
+import {
+  CommerceEvents,
+  SellerOrderDeliveredPayload,
+  SellerOrderShipmentPayload,
+} from '@app/contracts';
 import { OutboxService } from '@app/database';
 import {
   BadRequestException,
@@ -135,7 +139,6 @@ export class SellerOrdersService {
       s.status = SellerOrderStatus.Delivered;
       s.deliveredAt = new Date();
       await m.save(s);
-      await this.emit(m, CommerceEvents.SellerOrderDelivered, s, order);
       const remaining = await m.count(SellerOrder, {
         where: {
           orderId: order.id,
@@ -148,6 +151,10 @@ export class SellerOrdersService {
         order.status = OrderStatus.Completed;
         await m.save(order);
       }
+      await this.emit(m, CommerceEvents.SellerOrderDelivered, s, order, {
+        confirmedById: user.id,
+        orderCompleted: order.status === OrderStatus.Completed,
+      });
       return { status: s.status, orderStatus: order.status };
     });
   }
@@ -174,8 +181,12 @@ export class SellerOrdersService {
     type: string,
     s: SellerOrder,
     order: Order,
+    delivery?: Pick<
+      SellerOrderDeliveredPayload,
+      'confirmedById' | 'orderCompleted'
+    >,
   ): Promise<void> {
-    const payload: SellerOrderShipmentPayload = {
+    const payload: SellerOrderShipmentPayload | SellerOrderDeliveredPayload = {
       sellerOrderId: s.id,
       orderId: order.id,
       orderNumber: order.orderNumber,
@@ -183,6 +194,7 @@ export class SellerOrdersService {
       sellerId: s.sellerId,
       carrier: s.carrier,
       trackingNumber: s.trackingNumber,
+      ...delivery,
     };
     await this.outbox.enqueue(m, {
       aggregateType: 'SellerOrder',

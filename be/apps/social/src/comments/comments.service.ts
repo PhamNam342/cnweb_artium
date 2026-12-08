@@ -9,6 +9,12 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { NotificationTypes } from '../notifications/notification.entity';
+import {
+  NotificationsService,
+  truncateSnippet,
+} from '../notifications/notifications.service';
+import { ArtworkSummary } from '../summaries/artwork-summary.entity';
 import { UserSummary } from '../summaries/user-summary.entity';
 import { SocialTargetType } from '../targets/social-target-type';
 import { TargetRegistry } from '../targets/target-registry';
@@ -35,6 +41,7 @@ export class CommentsService {
     @InjectDataSource() private readonly ds: DataSource,
     private readonly registry: TargetRegistry,
     private readonly outbox: OutboxService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Trang câu gốc: cũ trước mới sau. Câu gốc đã xóa chỉ hiện khi còn trả lời. */
@@ -109,6 +116,8 @@ export class CommentsService {
       );
 
       let rootId: string | null = null;
+      let replyRecipientId: string | null = null;
+      let replyTargetId: string | null = null;
       if (dto.parentId) {
         const parent = await m.findOneBy(Comment, { id: dto.parentId });
         if (!parent || parent.deletedAt)
@@ -126,6 +135,8 @@ export class CommentsService {
           );
         }
         rootId = root.id;
+        replyRecipientId = parent.userId;
+        replyTargetId = parent.id;
       }
 
       const c = await m.save(
@@ -142,6 +153,17 @@ export class CommentsService {
         await m.increment(Comment, { id: rootId }, 'replyCount', 1);
       }
       await this.syncCount(m, dto.targetType, dto.targetId, info.ownerId);
+      await this.notifyComment(m, {
+        actorId: user.id,
+        commentId: c.id,
+        targetType: dto.targetType,
+        targetId: dto.targetId,
+        targetOwnerId: info.ownerId,
+        rootId,
+        replyRecipientId,
+        replyTargetId,
+        content: dto.content,
+      });
       return c;
     });
     const [view] = await this.toViews([created], user, created.targetOwnerId);
@@ -209,6 +231,66 @@ export class CommentsService {
         targetOwnerId,
         count,
       } satisfies SocialCountChangedPayload,
+    });
+  }
+
+  private async notifyComment(
+    m: EntityManager,
+    input: {
+      actorId: string;
+      commentId: string;
+      targetType: CommentableType;
+      targetId: string;
+      targetOwnerId: string;
+      rootId: string | null;
+      replyRecipientId: string | null;
+      replyTargetId: string | null;
+      content: string;
+    },
+  ): Promise<void> {
+    const baseData: Record<string, unknown> = {
+      commentId: input.commentId,
+      ...(input.targetType === 'artwork'
+        ? { artworkId: input.targetId }
+        : { momentId: input.targetId }),
+    };
+
+    if (input.rootId && input.replyRecipientId) {
+      if (input.replyRecipientId === input.actorId) return;
+      const actor = await this.notifications.actorSummary(m, input.actorId);
+      await this.notifications.create(m, {
+        userId: input.replyRecipientId,
+        actorId: input.actorId,
+        type: NotificationTypes.CommentReplied,
+        targetType: SocialTargetType.Comment,
+        targetId: input.replyTargetId,
+        title: `${actor.fullName} đã trả lời bình luận của bạn`,
+        body: truncateSnippet(input.content),
+        data: { ...baseData, parentId: input.rootId },
+      });
+      return;
+    }
+
+    if (input.targetOwnerId === input.actorId) return;
+    const actor = await this.notifications.actorSummary(m, input.actorId);
+    let title = `${actor.fullName} đã bình luận moment của bạn`;
+    if (input.targetType === 'artwork') {
+      const art = await m.findOne(ArtworkSummary, {
+        where: { artworkId: input.targetId },
+      });
+      title = art?.title
+        ? `${actor.fullName} đã bình luận tác phẩm "${art.title}"`
+        : `${actor.fullName} đã bình luận tác phẩm của bạn`;
+    }
+    await this.notifications.create(m, {
+      userId: input.targetOwnerId,
+      actorId: input.actorId,
+      type: NotificationTypes.CommentCreated,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      title,
+      body: truncateSnippet(input.content),
+      data: baseData,
     });
   }
 
