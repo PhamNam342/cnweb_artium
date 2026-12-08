@@ -3,6 +3,7 @@ import { commentsMock } from './comments/comments.mock';
 import type { Comment, CommentTargetType } from './comments/types';
 import { followsMock } from './follows/follows.mock';
 import type { FollowActionResult, FollowStats } from './follows/types';
+import { reactionsMock } from './reactions/reactions.mock';
 import type {
   CreateMomentBody,
   MarkAllReadResult,
@@ -35,7 +36,7 @@ export interface ReactionState {
   count: number;
 }
 
-export const reactionsApi = {
+const realReactionsApi = {
   get: (type: LikeTargetType, id: string) => api<ReactionState>(`/reactions/${type}/${id}`),
   like: (type: LikeTargetType, id: string) =>
     api<ReactionState>(`/reactions/${type}/${id}`, { method: 'PUT' }),
@@ -47,6 +48,8 @@ export const reactionsApi = {
       body: { targetType: type, ids },
     }),
 };
+
+export const reactionsApi: typeof realReactionsApi = MOCK ? reactionsMock : realReactionsApi;
 
 export interface CommentListQuery {
   targetType: CommentTargetType;
