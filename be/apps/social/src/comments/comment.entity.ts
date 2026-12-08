@@ -1,8 +1,11 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { SocialTargetType } from '../targets/social-target-type';
@@ -11,6 +14,7 @@ import { SocialTargetType } from '../targets/social-target-type';
 @Entity('comments')
 @Index('idx_comments_target', ['targetType', 'targetId', 'createdAt'])
 @Index('idx_comments_parent', ['parentId'])
+@Check('chk_comments_content', `char_length("content") BETWEEN 1 AND 1000`)
 export class Comment {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -35,6 +39,17 @@ export class Comment {
 
   @Column({ name: 'parent_id', type: 'uuid', nullable: true })
   parentId!: string | null;
+
+  /** Khai báo để TypeORM biết khóa ngoại có sẵn trong DB (xóa câu gốc => xóa luôn các trả lời). */
+  @ManyToOne(() => Comment, {
+    onDelete: 'CASCADE',
+    nullable: true,
+  })
+  @JoinColumn({
+    name: 'parent_id',
+    foreignKeyConstraintName: 'FK_comments_parent',
+  })
+  parent?: Comment | null;
 
   @Column({ type: 'text' })
   content!: string;
