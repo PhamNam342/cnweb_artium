@@ -9,7 +9,7 @@ function str(value: unknown): string | null {
  * - `order.paid` -> `/studio/orders`
  * - `buyer.order.confirmed` -> `/orders/:id` (hoặc `/orders`)
  * - trạng thái đơn mua -> `/orders/:id` (hoặc `/orders`)
- * - `seller.order.delivered` -> `/studio/orders`
+ * - thông báo đơn bán -> `/studio/orders`
  * - `seller_order.shipped` -> `/orders/:id` (hoặc `/orders`)
  * - `social.followed` -> `/artists/:slug` (hoặc `/profile` nếu chưa có trang nghệ sĩ)
  * - tác phẩm -> `/artworks/:id`
@@ -36,7 +36,7 @@ export function resolveNotificationPath(n: NotificationItem): string {
     const orderId = str(n.data.orderId) ?? (n.targetType === 'order' ? n.targetId : null);
     return orderId ? `/orders/${orderId}` : '/orders';
   }
-  if (n.type === 'seller.order.delivered') {
+  if (n.type === 'seller.order.delivered' || n.type === 'seller.order.completed') {
     return '/studio/orders';
   }
   if (n.type === 'social.followed') {

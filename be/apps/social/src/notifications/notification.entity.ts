@@ -17,6 +17,7 @@ export const NotificationTypes = {
   BuyerOrderConfirmed: 'buyer.order.confirmed',
   BuyerOrderDelivered: 'buyer.order.delivered',
   SellerOrderDelivered: 'seller.order.delivered',
+  SellerOrderCompleted: 'seller.order.completed',
   OrderCompleted: 'order.completed',
   OrderCancelled: 'order.cancelled',
   OrderRefunded: 'order.refunded',

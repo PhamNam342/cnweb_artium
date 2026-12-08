@@ -80,6 +80,7 @@ export type NotificationType =
   | 'buyer.order.confirmed'
   | 'buyer.order.delivered'
   | 'seller.order.delivered'
+  | 'seller.order.completed'
   | 'order.completed'
   | 'order.cancelled'
   | 'order.refunded'

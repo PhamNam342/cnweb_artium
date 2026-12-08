@@ -155,6 +155,21 @@ export class CommerceNotificationsConsumer implements OnApplicationBootstrap {
           orderNumber: p.orderNumber,
         },
       });
+      if (p.orderCompleted) {
+        await this.notifications.create(m, {
+          userId: p.sellerId,
+          type: NotificationTypes.SellerOrderCompleted,
+          targetType: 'order',
+          targetId: p.orderId,
+          title: `Đơn hàng #${p.orderNumber} đã hoàn tất`,
+          body: 'Bạn đã xác nhận giao phần hàng cuối cùng của đơn.',
+          data: {
+            orderId: p.orderId,
+            sellerOrderId: p.sellerOrderId,
+            orderNumber: p.orderNumber,
+          },
+        });
+      }
       return;
     }
 
@@ -163,7 +178,9 @@ export class CommerceNotificationsConsumer implements OnApplicationBootstrap {
       await this.notifications.create(m, {
         userId: p.sellerId,
         actorId: p.buyerId,
-        type: NotificationTypes.SellerOrderDelivered,
+        type: p.orderCompleted
+          ? NotificationTypes.SellerOrderCompleted
+          : NotificationTypes.SellerOrderDelivered,
         targetType: 'order',
         targetId: p.orderId,
         title: p.orderCompleted
