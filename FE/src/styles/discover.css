@@ -73,9 +73,8 @@ button.menu__item--danger {
 }
 
 /* ================= Khung trang ================= */
-.studio__main[data-wide] .inventory,
 .studio__main[data-wide] .discover {
-  max-width: 1400px;
+  max-width: none;
 }
 .banner--inline {
   border-radius: var(--radius);

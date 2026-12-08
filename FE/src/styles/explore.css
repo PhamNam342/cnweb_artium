@@ -24,13 +24,14 @@
   display: flex;
   gap: 16px;
 }
-/* Figma header button (Outlined, Small): 14px medium, đệm 10 × 18, bo 32 */
+/* Figma header button (Outlined, Small): viền 1px #e3e3e3, 14px medium, đệm 8 × 18, bo 32 */
 .app-header__link {
   color: #1a1a1a;
   font-size: var(--fs-14);
   font-weight: 500;
-  line-height: 1.25;
-  padding: 10px 18px;
+  line-height: 16px;
+  padding: 9px 18px;
+  border: 1px solid var(--c-border);
   border-radius: 32px;
 }
 .app-header__link:hover {
@@ -39,14 +40,17 @@
   background: var(--c-surface-low);
 }
 .app-header__link.active {
-  background: var(--c-surface);
+  background: #1a1a1a;
+  border-color: #1a1a1a;
+  color: var(--c-white);
 }
 .app-header__cta {
   display: inline-flex;
   align-items: center;
   gap: 0;
-  min-height: 38px;
+  min-height: 36px;
   padding: 8px 18px 8px 12px;
+  border-radius: 32px;
   font-size: var(--fs-14);
   font-weight: 500;
 }

@@ -6,7 +6,7 @@ import { Icon } from './Icon';
 import { UserMenu } from './UserMenu';
 
 /**
- * Thanh trên cùng của các trang sau đăng nhập (Figma top nav): logo + "Khám phá", "Moments";
+ * Thanh trên cùng của các trang sau đăng nhập (Figma top nav): logo + "Khám phá", "Moments", "Sự kiện";
  * bên phải nút đăng tác phẩm (nghệ sĩ), nút ＋ đăng moment, giỏ hàng, menu tài khoản.
  * Ô tìm kiếm nằm trong thanh tab của trang Khám phá (theo ghi chú Figma: bỏ search ở top nav).
  */
@@ -26,6 +26,9 @@ export function AppHeader() {
           </NavLink>
           <NavLink to="/moments" end className="app-header__link">
             Moments
+          </NavLink>
+          <NavLink to="/events" className="app-header__link">
+            Sự kiện
           </NavLink>
         </nav>
       </div>
