@@ -14,42 +14,58 @@ interface NavItem {
   adminOnly?: boolean;
 }
 
-const NAV: NavItem[] = [
-  { to: '/home', label: 'Khám phá', icon: 'compass', end: true },
-  { to: '/moments', label: 'Moments', icon: 'moment', end: true },
-  {
-    to: '/studio/artworks',
-    label: 'Kho tác phẩm',
-    icon: 'inventory',
-    end: false,
-    sellerOnly: true,
-  },
-  { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false },
-  { to: '/studio/orders', label: 'Đơn bán', icon: 'truck', end: true, sellerOnly: true },
-  { to: '/studio/invoices', label: 'Hóa đơn', icon: 'invoice', end: false, sellerOnly: true },
-  { to: '/studio/promotions', label: 'Khuyến mãi', icon: 'tag', end: true, sellerOnly: true },
-  { to: '/studio/payouts', label: 'Doanh thu', icon: 'wallet', end: true, sellerOnly: true },
-  { to: '/admin', label: 'Quản trị', icon: 'shield', end: true, adminOnly: true },
-  { to: '/profile', label: 'Hồ sơ', icon: 'user', end: true },
+/**
+ * Menu trái theo Figma "Profile Pages Side Bar": các nhóm cách nhau bằng đường kẻ.
+ * Nhóm 1: chung · Nhóm 2: công cụ (sự kiện + bán hàng) · Nhóm 3: mua hàng / quản trị.
+ */
+const GROUPS: NavItem[][] = [
+  [
+    { to: '/home', label: 'Khám phá', icon: 'compass', end: true },
+    { to: '/profile', label: 'Hồ sơ', icon: 'user', end: true },
+    { to: '/moments', label: 'Moments', icon: 'moment', end: true },
+  ],
+  [
+    { to: '/events', label: 'Sự kiện', icon: 'calendar', end: false },
+    {
+      to: '/studio/artworks',
+      label: 'Kho tác phẩm',
+      icon: 'inventory',
+      end: false,
+      sellerOnly: true,
+    },
+    { to: '/studio/orders', label: 'Đơn bán', icon: 'truck', end: true, sellerOnly: true },
+    { to: '/studio/invoices', label: 'Hóa đơn', icon: 'invoice', end: false, sellerOnly: true },
+    { to: '/studio/promotions', label: 'Khuyến mãi', icon: 'tag', end: true, sellerOnly: true },
+    { to: '/studio/payouts', label: 'Doanh thu', icon: 'wallet', end: true, sellerOnly: true },
+  ],
+  [
+    { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false },
+    { to: '/admin', label: 'Quản trị', icon: 'shield', end: true, adminOnly: true },
+  ],
 ];
 
-/** Khung chung cho mọi trang sau đăng nhập: header + menu trái (theo Figma "Inventory"). */
+/** Khung chung cho mọi trang sau đăng nhập: header + menu trái 240px + nội dung trải hết chiều ngang. */
 export function AppLayout({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const { user } = useAuth();
+  const groups = GROUPS.map((g) =>
+    g.filter(
+      (n) => (!n.sellerOnly || user?.role === 'seller') && (!n.adminOnly || user?.role === 'admin'),
+    ),
+  ).filter((g) => g.length > 0);
   return (
     <>
       <AppHeader />
       <div className="studio">
         <nav className="studio__nav" aria-label="Điều hướng chính">
-          {NAV.filter(
-            (n) =>
-              (!n.sellerOnly || user?.role === 'seller') &&
-              (!n.adminOnly || user?.role === 'admin'),
-          ).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className="studio__link">
-              <Icon name={n.icon} />
-              {n.label}
-            </NavLink>
+          {groups.map((g, i) => (
+            <div key={i} className="studio__group">
+              {g.map((n) => (
+                <NavLink key={n.to} to={n.to} end={n.end} className="studio__link">
+                  <Icon name={n.icon} size={24} />
+                  {n.label}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
         <main className="studio__main" data-wide={wide || undefined}>

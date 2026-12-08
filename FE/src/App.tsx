@@ -1,4 +1,4 @@
-import { Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { GuestOnly, RequireAuth } from './auth/guards';
 import { HomePage } from './pages/HomePage';
 import { LandingPage } from './pages/LandingPage';
@@ -12,6 +12,9 @@ import { ArtistPage } from './discover/ArtistPage';
 import { ArtworkEditorPage } from './artworks/ArtworkEditorPage';
 import { InventoryPage } from './artworks/InventoryPage';
 import { MomentsPage } from './social/moments/MomentsPage';
+import { EventDetailPage } from './events/EventDetailPage';
+import { EventsPage } from './events/EventsPage';
+import { EventGuestsPage } from './events/EventGuestsPage';
 import { CartPage } from './commerce/CartPage';
 import { CheckoutPage } from './commerce/CheckoutPage';
 import { MockInvoicePaymentPage, MockPaymentPage } from './commerce/MockPaymentPage';
@@ -53,6 +56,17 @@ function InvoiceEditRoute() {
 function InvoicePayRoute() {
   const { id } = useParams();
   return <InvoicePayPage key={id} />;
+}
+
+function EventRoute() {
+  const { id } = useParams();
+  return <EventDetailPage key={id} />;
+}
+
+/** Đường dẫn cũ /studio/events/:id → trang sự kiện (quản lý nằm ngay trên trang chi tiết). */
+function LegacyEventRoute() {
+  const { id } = useParams();
+  return <Navigate to={`/events/${id}`} replace />;
 }
 
 function ArtworkRoute() {
@@ -110,6 +124,9 @@ export default function App() {
       />
       <Route path="/profile" element={signedIn(<ProfilePage />)} />
       <Route path="/moments" element={signedIn(<MomentsPage />)} />
+      <Route path="/events" element={signedIn(<EventsPage />)} />
+      <Route path="/events/:id" element={signedIn(<EventRoute />)} />
+      <Route path="/events/:id/guests" element={signedIn(<EventGuestsPage />)} />
       <Route path="/cart" element={signedIn(<CartPage />)} />
       <Route path="/checkout" element={signedIn(<CheckoutPage />)} />
       <Route path="/orders" element={signedIn(<OrdersPage />)} />
@@ -136,6 +153,9 @@ export default function App() {
       <Route path="/studio/invoices/:id" element={studio(<InvoiceEditRoute />)} />
       <Route path="/studio/promotions" element={studio(<PromotionsPage />)} />
       <Route path="/studio/payouts" element={studio(<PayoutsPage />)} />
+      <Route path="/studio/events" element={<Navigate to="/events" replace />} />
+      <Route path="/studio/events/new" element={<Navigate to="/events?create=1" replace />} />
+      <Route path="/studio/events/:id" element={<LegacyEventRoute />} />
       <Route path="/invoices/:id" element={signedIn(<InvoicePayRoute />)} />
       <Route
         path="/payments/mock/invoice/:invoiceId"

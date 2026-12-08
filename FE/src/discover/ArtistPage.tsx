@@ -5,6 +5,7 @@ import type { ArtworkStats } from '../artworks/types';
 import { useAuth } from '../auth/auth-context';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
+import { ArtistEvents } from '../events/ArtistEvents';
 import { ApiError } from '../lib/api';
 import { FollowButton } from '../social/follows/FollowButton';
 import { FollowStats } from '../social/follows/FollowStats';
@@ -22,13 +23,14 @@ const SOCIAL_LABEL = {
 /**
  * Trang hồ sơ công khai của nghệ sĩ / gallery (Figma "My Profile - Artists Home"): ảnh đại diện lớn,
  * tên + dấu xác minh, @slug, loại hồ sơ, địa điểm, giới thiệu; bên phải số liệu và nút; dưới là tab
- * Tác phẩm / Giới thiệu.
+ * Tác phẩm / Sự kiện / Giới thiệu.
  */
 export function ArtistPage() {
   const { slug = '' } = useParams();
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'about' ? 'about' : 'artworks';
+  const tabParam = params.get('tab');
+  const tab = tabParam === 'about' || tabParam === 'events' ? tabParam : 'artworks';
   const [p, setP] = useState<SellerProfile | null>(null);
   const [stats, setStats] = useState<ArtworkStats | null>(null);
   const [followStats, setFollowStats] = useState<FollowStatsData | null>(null);
@@ -177,6 +179,7 @@ export function ArtistPage() {
         {(
           [
             ['artworks', 'Tác phẩm'],
+            ['events', 'Sự kiện'],
             ['about', 'Giới thiệu'],
           ] as const
         ).map(([id, label]) => (
@@ -208,6 +211,8 @@ export function ArtistPage() {
               </div>
             }
           />
+        ) : tab === 'events' ? (
+          <ArtistEvents organizerId={p.userId} name={p.displayName} isOwner={isOwner} />
         ) : (
           <div className="artist__about">
             <section>

@@ -1,15 +1,37 @@
 /* ================= Studio (kho tác phẩm + đăng tác phẩm) ================= */
 .studio {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   min-height: calc(100vh - 80px);
+  /* nền + viền cột menu kéo dài hết trang dài (menu dính ở trên khi cuộn) */
+  background: linear-gradient(
+    to right,
+    var(--c-light) 239px,
+    var(--c-outline) 239px 240px,
+    transparent 240px
+  );
 }
+/* Figma "Profile Pages Side Bar": rộng 240, nền #fdfdfd, nhóm cách nhau bằng đường kẻ */
 .studio__nav {
-  border-right: 1px solid var(--c-border);
-  padding: 20px 14px;
+  position: sticky;
+  top: 80px;
+  align-self: start;
+  height: calc(100vh - 80px);
+  overflow-y: auto;
+  border-right: 1px solid var(--c-outline);
+  background: var(--c-light);
+  padding: 8px 16px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+}
+.studio__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+.studio__group + .studio__group {
+  border-top: 1px solid var(--c-outline);
 }
 .icon {
   flex: none;
@@ -22,23 +44,26 @@
   white-space: nowrap;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  color: var(--c-text);
+  gap: 8px;
+  padding: 8px 24px 8px 16px;
+  border-radius: 8px;
+  color: var(--c-dark);
   font-size: 14px;
   font-weight: 500;
+  line-height: 24px;
 }
 .studio__link:hover {
-  background: var(--c-surface-2);
-  color: var(--c-text);
+  background: rgba(0, 0, 0, 0.03);
+  color: var(--c-dark);
+  text-decoration: none;
 }
 .studio__link.active {
-  background: var(--c-surface);
+  background: rgba(0, 0, 0, 0.05);
 }
+/* Vùng nội dung: đệm 32px, trang con trải hết chiều ngang (Figma "Content" 1200 = 1136 + 2 × 32) */
 .studio__main {
-  background: var(--c-surface-2);
-  padding: 32px 40px 64px;
+  background: var(--c-surface-low);
+  padding: 32px;
   min-width: 0;
 }
 .req {
@@ -68,10 +93,10 @@
 
 /* ---------- Inventory ---------- */
 .inventory {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-width: 1180px;
 }
 .inventory__head {
   display: flex;
@@ -921,13 +946,24 @@
 @media (max-width: 900px) {
   .studio {
     grid-template-columns: 1fr;
+    background: none;
   }
   .studio__nav {
+    position: static;
+    height: auto;
     flex-direction: row;
     border-right: 0;
     border-bottom: 1px solid var(--c-border);
     padding: 8px 16px;
     overflow-x: auto;
+  }
+  .studio__group {
+    flex-direction: row;
+    padding: 0 8px;
+  }
+  .studio__group + .studio__group {
+    border-top: 0;
+    border-left: 1px solid var(--c-outline);
   }
   .studio__main {
     padding: 20px 16px 48px;
