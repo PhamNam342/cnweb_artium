@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Refund, RefundStatus } from '../refunds/refund.entity';
 import { EntityManager, In } from 'typeorm';
 import { UNKNOWN_SELLER, SellerRef } from '../cart/cart.service';
 import { SellerSummary } from '../catalog/catalog-projection.entities';
@@ -70,6 +71,18 @@ export interface PaymentResponse {
   paidAt: string | null;
 }
 
+/** Yêu cầu hoàn tiền gần nhất của đơn. */
+export interface RefundSummary {
+  id: string;
+  status: RefundStatus;
+  amount: number;
+  reason: string;
+  rejectionReason: string | null;
+  bankTransferRef: string | null;
+  createdAt: string;
+  processedAt: string | null;
+}
+
 export interface OrderResponse {
   id: string;
   orderNumber: string;
@@ -79,6 +92,7 @@ export interface OrderResponse {
   discountAmount: number;
   shippingAmount: number;
   totalAmount: number;
+  promotionCode: string | null;
   shippingAddress: ShippingAddress;
   buyerNote: string | null;
   createdAt: string;
@@ -88,6 +102,7 @@ export interface OrderResponse {
   cancelReason: string | null;
   itemCount: number;
   payment: PaymentResponse | null;
+  refund: RefundSummary | null;
   sellerOrders: SellerOrderResponse[];
 }
 
@@ -201,7 +216,7 @@ export class OrderMapper {
         order: { createdAt: 'DESC' },
       }),
     ]);
-    const [sellers, items] = await Promise.all([
+    const [sellers, items, refunds] = await Promise.all([
       this.sellers(
         m,
         sellerOrders.map((s) => s.sellerId),
@@ -210,8 +225,18 @@ export class OrderMapper {
         m,
         sellerOrders.map((s) => s.id),
       ),
+      payments.length
+        ? m.find(Refund, {
+            where: { paymentId: In(payments.map((p) => p.id)) },
+            order: { createdAt: 'DESC' },
+          })
+        : Promise.resolve([] as Refund[]),
     ]);
     return orders.map((o) => {
+      const orderPaymentIds = new Set(
+        payments.filter((p) => p.orderId === o.id).map((p) => p.id),
+      );
+      const refund = refunds.find((r) => orderPaymentIds.has(r.paymentId));
       const payment = payments.find((p) => p.orderId === o.id) ?? null;
       const subs = sellerOrders
         .filter((s) => s.orderId === o.id)
@@ -239,6 +264,7 @@ export class OrderMapper {
         discountAmount: o.discountAmount,
         shippingAmount: o.shippingAmount,
         totalAmount: o.totalAmount,
+        promotionCode: o.promotionCode,
         shippingAddress: o.shippingAddress,
         buyerNote: o.buyerNote,
         createdAt: o.createdAt.toISOString(),
@@ -251,8 +277,22 @@ export class OrderMapper {
           0,
         ),
         payment: this.payment(payment),
+        refund: refund ? refundSummary(refund) : null,
         sellerOrders: subs,
       };
     });
   }
+}
+
+export function refundSummary(r: Refund): RefundSummary {
+  return {
+    id: r.id,
+    status: r.status,
+    amount: r.amount,
+    reason: r.reason,
+    rejectionReason: r.rejectionReason,
+    bankTransferRef: r.bankTransferRef,
+    createdAt: r.createdAt.toISOString(),
+    processedAt: iso(r.processedAt),
+  };
 }

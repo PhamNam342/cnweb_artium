@@ -93,6 +93,16 @@ export class SellerOrdersService {
           'Chỉ gửi hàng được đơn đã thanh toán, chưa gửi',
         );
       }
+      const refundPending = await m.query<unknown[]>(
+        `SELECT 1 FROM refunds r JOIN payments p ON p.id = r.payment_id
+          WHERE p.order_id = $1 AND r.status = 'pending' LIMIT 1`,
+        [order.id],
+      );
+      if (refundPending.length) {
+        throw new BadRequestException(
+          'Người mua đang yêu cầu hủy đơn và hoàn tiền — chưa gửi hàng, chờ Artium xử lý',
+        );
+      }
       s.status = SellerOrderStatus.Shipped;
       s.carrier = dto.carrier;
       s.trackingNumber = dto.trackingNumber;

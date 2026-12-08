@@ -34,6 +34,7 @@ export const ROUTES: ServiceRoute[] = [
       '/api/promotions',
       '/api/invoices',
       '/api/payouts',
+      '/api/refunds',
       '/api/webhooks/payos',
       '/api/webhooks/vnpay',
     ],

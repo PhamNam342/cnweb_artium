@@ -1,5 +1,6 @@
 import type { AuthUser } from '@app/common';
 import {
+  BadGatewayException,
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -10,6 +11,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import {
+  Invoice,
+  InvoiceItem,
+  InvoiceStatus,
+} from '../invoices/invoice.entities';
 import { Order, OrderItem, OrderStatus } from '../orders/order.entities';
 import { OrderLifecycleService } from '../orders/order-lifecycle.service';
 import type { PaymentMode } from '../orders/order.mapper';
@@ -29,9 +35,10 @@ export interface VnpayIpnResponse {
   Message: string;
 }
 
-/** Kết quả trả cho trang web khi người mua quay về từ VNPay. */
+/** Kết quả trả cho trang web khi người mua quay về từ VNPay (đơn hàng HOẶC hóa đơn). */
 export interface VnpayReturnResponse {
-  orderId: string;
+  orderId: string | null;
+  invoiceId: string | null;
   success: boolean;
   message: string;
 }
@@ -40,8 +47,9 @@ type VnpayOutcome =
   | { code: '97' | '01' }
   | {
       code: '00' | '02' | '04';
-      orderId: string;
-      buyerId: string;
+      orderId: string | null;
+      invoiceId: string | null;
+      buyerId: string | null;
       success: boolean;
       message: string;
       retry: boolean;
@@ -61,6 +69,7 @@ export class PaymentsService {
   private readonly webOrigin: string;
   private readonly mockAllowed: boolean;
   private readonly setting: ProviderSetting;
+  private readonly ttlMinutes: number;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -72,11 +81,12 @@ export class PaymentsService {
     this.webOrigin = config
       .get<string>('WEB_ORIGIN', 'http://localhost:5173')
       .replace(/\/$/, '');
-    this.mockAllowed = config.get('PAYMENT_MOCK_ENABLED', 'true') === 'true';
+    this.mockAllowed = config.get('PAYMENT_MOCK_ENABLED', 'false') === 'true';
     const setting = config.get<string>('PAYMENT_PROVIDER', 'auto');
     this.setting = PROVIDERS.includes(setting as ProviderSetting)
       ? (setting as ProviderSetting)
       : 'auto';
+    this.ttlMinutes = Number(config.get('ORDER_PAYMENT_TTL_MINUTES', 15));
   }
 
   /** Cổng dùng cho các lần thanh toán MỚI. */
@@ -195,6 +205,157 @@ export class PaymentsService {
         }
       });
     }
+  }
+
+  /**
+   * Tạo link thanh toán cho hóa đơn đã gửi (dùng lại link đang chờ nếu còn hạn).
+   * Lỗi cổng thanh toán => lần thanh toán thất bại, khách bấm lại được.
+   */
+  async createForInvoice(invoiceId: string): Promise<void> {
+    this.assertAvailable();
+    const provider = this.mode as PaymentProvider;
+    const prepared = await this.dataSource.transaction(async (m) => {
+      const inv = await m.findOne(Invoice, {
+        where: { id: invoiceId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!inv || inv.status !== InvoiceStatus.Sent) return null;
+      const pending = await m.findOne(Payment, {
+        where: { invoiceId, status: PaymentStatus.Pending },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (pending && pending.expiresAt.getTime() > Date.now() + 60_000) {
+        return null;
+      }
+      if (pending) {
+        pending.status = PaymentStatus.Expired;
+        await m.save(pending);
+      }
+      const [{ code }] = await m.query<{ code: string }[]>(
+        `SELECT nextval('payment_order_code_seq') AS code`,
+      );
+      const payment = await m.save(
+        m.create(Payment, {
+          invoiceId,
+          provider,
+          orderCode: Number(code),
+          amount: inv.totalAmount,
+          description: inv.invoiceNumber.replace(/-/g, '').slice(0, 25),
+          status: PaymentStatus.Pending,
+          expiresAt: new Date(Date.now() + this.ttlMinutes * 60_000),
+        }),
+      );
+      return { inv, payment };
+    });
+    if (!prepared) return;
+    const { inv, payment } = prepared;
+    const repo = this.dataSource.getRepository(Payment);
+
+    if (provider === PaymentProvider.Mock) {
+      payment.checkoutUrl = `${this.webOrigin}/payments/mock/invoice/${inv.id}`;
+      await repo.save(payment);
+      return;
+    }
+    if (provider === PaymentProvider.Vnpay) {
+      payment.checkoutUrl = this.vnpay.buildPaymentUrl({
+        txnRef: String(payment.orderCode),
+        amount: payment.amount,
+        orderInfo: `Thanh toan hoa don ${inv.invoiceNumber}`,
+        returnUrl: `${this.webOrigin}/payments/vnpay/return`,
+        createdAt: new Date(),
+        expiresAt: payment.expiresAt,
+      });
+      await repo.save(payment);
+      return;
+    }
+    try {
+      const items = await this.dataSource
+        .getRepository(InvoiceItem)
+        .find({ where: { invoiceId } });
+      const link = await this.payos.createPaymentLink({
+        orderCode: payment.orderCode,
+        amount: payment.amount,
+        description: payment.description,
+        returnUrl: `${this.webOrigin}/invoices/${inv.id}?payment=return`,
+        cancelUrl: `${this.webOrigin}/invoices/${inv.id}?payment=cancel`,
+        expiredAt: Math.floor(payment.expiresAt.getTime() / 1000),
+        buyerName: inv.customerName,
+        buyerPhone: undefined,
+        items: items.map((i) => ({
+          name: i.description.slice(0, 100),
+          quantity: i.quantity,
+          price: i.unitPrice,
+        })),
+      });
+      payment.payosPaymentLinkId = link.paymentLinkId;
+      payment.checkoutUrl = link.checkoutUrl;
+      payment.qrCode = link.qrCode;
+      await repo.save(payment);
+    } catch (e) {
+      this.logger.error(
+        `Tạo link PayOS cho ${inv.invoiceNumber} lỗi: ${(e as Error).message}`,
+      );
+      payment.status = PaymentStatus.Failed;
+      await repo.save(payment);
+      throw new BadGatewayException(
+        'Không tạo được link thanh toán, vui lòng thử lại',
+      );
+    }
+  }
+
+  /** Khách quay về từ PayOS: hỏi lại trạng thái link của hóa đơn. */
+  async refreshInvoice(user: AuthUser, invoiceId: string): Promise<void> {
+    if (!this.payos.enabled) return;
+    const payment = await this.dataSource.getRepository(Payment).findOne({
+      where: {
+        invoiceId,
+        status: PaymentStatus.Pending,
+        provider: PaymentProvider.PayOs,
+      },
+    });
+    if (!payment) return;
+    await this.ownInvoicePayer(user, invoiceId);
+    const info = await this.payos.getPaymentLink(payment.orderCode);
+    await this.dataSource.transaction(async (m) => {
+      const p = await m.findOne(Payment, {
+        where: { id: payment.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!p || p.status !== PaymentStatus.Pending) return;
+      if (info.status === 'PAID' && info.amountPaid >= p.amount) {
+        const t = info.transactions[0];
+        await this.lifecycle.markPaid(
+          m,
+          p,
+          t?.reference ?? null,
+          t ? parsePayOsTime(t.transactionDateTime) : new Date(),
+        );
+      } else if (info.status === 'CANCELLED' || info.status === 'EXPIRED') {
+        p.status =
+          info.status === 'EXPIRED'
+            ? PaymentStatus.Expired
+            : PaymentStatus.Cancelled;
+        await m.save(p);
+      }
+    });
+  }
+
+  /** Thanh toán giả lập cho hóa đơn: người trả bấm "Đã thanh toán". */
+  async mockPayInvoice(user: AuthUser, invoiceId: string): Promise<void> {
+    if (!this.mockAllowed) throw new NotFoundException();
+    await this.ownInvoicePayer(user, invoiceId);
+    await this.dataSource.transaction(async (m) => {
+      const p = await m.findOne(Payment, {
+        where: { invoiceId, status: PaymentStatus.Pending },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!p) throw new BadRequestException('Hóa đơn không còn chờ thanh toán');
+      if (p.provider !== PaymentProvider.Mock) throw new NotFoundException();
+      if (p.expiresAt.getTime() < Date.now()) {
+        throw new BadRequestException('Đã hết hạn thanh toán');
+      }
+      await this.lifecycle.markPaid(m, p, `MOCK-${p.orderCode}`, new Date());
+    });
   }
 
   /**
@@ -384,13 +545,19 @@ export class PaymentsService {
       this.dataSource.manager,
       verified,
     );
-    if (!payment?.orderId)
-      throw new NotFoundException('Không tìm thấy giao dịch');
-    await this.ownOrder(user, payment.orderId);
+    if (payment?.orderId) await this.ownOrder(user, payment.orderId);
+    else if (payment?.invoiceId)
+      await this.ownInvoicePayer(user, payment.invoiceId);
+    else throw new NotFoundException('Không tìm thấy giao dịch');
     const r = await this.applyVnpay(query);
-    if (!('orderId' in r))
+    if (!('success' in r))
       throw new NotFoundException('Không tìm thấy giao dịch');
-    return { orderId: r.orderId, success: r.success, message: r.message };
+    return {
+      orderId: r.orderId,
+      invoiceId: r.invoiceId,
+      success: r.success,
+      message: r.message,
+    };
   }
 
   /** Xử lý kết quả VNPay (dùng chung cho IPN và return), an toàn khi gọi nhiều lần. */
@@ -403,6 +570,7 @@ export class PaymentsService {
       async (m): Promise<VnpayOutcome> => {
         await this.logVnpayEvent(m, v, query);
         const found = await this.findVnpayPayment(m, v);
+        if (found?.invoiceId) return this.applyVnpayInvoice(m, found.id, v);
         if (!found?.orderId) return { code: '01' };
         const order = await this.lifecycle.lock(m, found.orderId);
         const payment = await m.findOne(Payment, {
@@ -410,7 +578,11 @@ export class PaymentsService {
           lock: { mode: 'pessimistic_write' },
         });
         if (!order || !payment) return { code: '01' };
-        const base = { orderId: order.id, buyerId: order.buyerId };
+        const base = {
+          orderId: order.id,
+          invoiceId: null,
+          buyerId: order.buyerId,
+        };
 
         if (v.amount !== payment.amount) {
           return {
@@ -481,10 +653,77 @@ export class PaymentsService {
         };
       },
     );
-    if ('retry' in outcome && outcome.retry) {
+    if ('retry' in outcome && outcome.retry && outcome.orderId) {
       await this.createForOrder(outcome.orderId);
     }
     return outcome;
+  }
+
+  /** Kết quả VNPay cho hóa đơn: thất bại thì chỉ đánh dấu lần thanh toán, khách bấm trả lại được. */
+  private async applyVnpayInvoice(
+    m: EntityManager,
+    paymentId: string,
+    v: VnpayResult,
+  ): Promise<VnpayOutcome> {
+    const payment = await m.findOne(Payment, {
+      where: { id: paymentId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!payment?.invoiceId) return { code: '01' };
+    const base = {
+      orderId: null,
+      invoiceId: payment.invoiceId,
+      buyerId: null,
+      retry: false,
+    };
+    if (v.amount !== payment.amount) {
+      return {
+        ...base,
+        code: '04',
+        success: false,
+        message: 'Số tiền thanh toán không khớp hóa đơn',
+      };
+    }
+    if (payment.status !== PaymentStatus.Pending) {
+      const paid = payment.status === PaymentStatus.Paid;
+      return {
+        ...base,
+        code: '02',
+        success: paid,
+        message: paid ? 'Hóa đơn đã được thanh toán' : v.message,
+      };
+    }
+    if (v.success) {
+      const r = await this.lifecycle.markPaid(
+        m,
+        payment,
+        v.transactionNo,
+        v.payDate ?? new Date(),
+      );
+      return {
+        ...base,
+        code: '00',
+        success: r !== 'needs_refund',
+        message:
+          r === 'needs_refund'
+            ? 'Hóa đơn đã bị hủy trước khi tiền về — liên hệ Artium để được hoàn tiền'
+            : 'Thanh toán thành công',
+      };
+    }
+    payment.status =
+      v.responseCode === '24'
+        ? PaymentStatus.Cancelled
+        : v.responseCode === '11'
+          ? PaymentStatus.Expired
+          : PaymentStatus.Failed;
+    payment.transactionReference = v.transactionNo;
+    await m.save(payment);
+    return {
+      ...base,
+      code: '00',
+      success: false,
+      message: `${v.message}. Bạn có thể thanh toán lại.`,
+    };
   }
 
   private findVnpayPayment(
@@ -517,6 +756,22 @@ export class PaymentsService {
        VALUES ('vnpay', $1, $2, $3, $4) ON CONFLICT (payload_hash) DO NOTHING`,
       [v.txnRef, hash, JSON.stringify(payload), v.success ? null : v.message],
     );
+  }
+
+  /** Người đang trả hóa đơn (bấm "Thanh toán" gần nhất). */
+  private async ownInvoicePayer(
+    user: AuthUser,
+    invoiceId: string,
+  ): Promise<Invoice> {
+    const inv = await this.dataSource
+      .getRepository(Invoice)
+      .findOne({ where: { id: invoiceId } });
+    if (!inv) throw new NotFoundException('Không tìm thấy hóa đơn');
+    if (inv.buyerId !== user.id)
+      throw new ForbiddenException(
+        'Bạn không phải người thanh toán hóa đơn này',
+      );
+    return inv;
   }
 
   private async ownOrder(user: AuthUser, orderId: string): Promise<Order> {

@@ -11,6 +11,7 @@ interface NavItem {
   icon: IconName;
   end: boolean;
   sellerOnly?: boolean;
+  adminOnly?: boolean;
 }
 
 const NAV: NavItem[] = [
@@ -25,6 +26,10 @@ const NAV: NavItem[] = [
   },
   { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false },
   { to: '/studio/orders', label: 'Đơn bán', icon: 'truck', end: true, sellerOnly: true },
+  { to: '/studio/invoices', label: 'Hóa đơn', icon: 'invoice', end: false, sellerOnly: true },
+  { to: '/studio/promotions', label: 'Khuyến mãi', icon: 'tag', end: true, sellerOnly: true },
+  { to: '/studio/payouts', label: 'Doanh thu', icon: 'wallet', end: true, sellerOnly: true },
+  { to: '/admin', label: 'Quản trị', icon: 'shield', end: true, adminOnly: true },
   { to: '/profile', label: 'Hồ sơ', icon: 'user', end: true },
 ];
 
@@ -36,7 +41,11 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
       <AppHeader />
       <div className="studio">
         <nav className="studio__nav" aria-label="Điều hướng chính">
-          {NAV.filter((n) => !n.sellerOnly || user?.role === 'seller').map((n) => (
+          {NAV.filter(
+            (n) =>
+              (!n.sellerOnly || user?.role === 'seller') &&
+              (!n.adminOnly || user?.role === 'admin'),
+          ).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className="studio__link">
               <Icon name={n.icon} />
               {n.label}

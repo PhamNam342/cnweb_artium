@@ -1,8 +1,10 @@
 import {
   CatalogEvents,
+  InvoicePaidPayload,
   OrderCancelledPayload,
   OrderCreatedPayload,
   OrderPaidPayload,
+  OrderRefundedPayload,
   ReservationProblem,
   ReservationResultPayload,
 } from '@app/contracts';
@@ -23,6 +25,8 @@ import { ArtworkStatus, ListingType } from '../artworks/entities/artwork.enums';
  * - order.created  : giữ TẤT CẢ hoặc KHÔNG giữ gì; trừ quantity_available; báo succeeded / failed.
  * - order.paid     : chốt (confirmed). Nếu lỡ đã nhả (hết hạn) mà vẫn còn hàng thì giữ lại.
  * - order.cancelled: nhả (released), trả lại số lượng.
+ * - order.refunded : đơn đã trả tiền bị hoàn => trả lại kho các tác phẩm chưa gửi đi.
+ * - invoice.paid   : hóa đơn bán nhanh đã trả => trừ kho (không qua giữ hàng).
  * Mọi hàm chạy trong transaction của inbox (idempotent theo event id).
  */
 @Injectable()
@@ -213,5 +217,69 @@ export class ReservationsService {
       type,
       payload,
     });
+  }
+
+  /** Hoàn tiền đơn đã chốt: trả lại số lượng cho các tác phẩm chưa gửi đi. */
+  async restock(m: EntityManager, p: OrderRefundedPayload): Promise<number> {
+    const ids = p.restockItems.map((i) => i.artworkId);
+    if (!ids.length) return 0;
+    const rows = await m.find(ArtworkReservation, {
+      where: {
+        orderId: p.orderId,
+        artworkId: In(ids),
+        status: ReservationStatus.Confirmed,
+      },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!rows.length) return 0;
+    const artworks = await this.lockArtworks(
+      m,
+      rows.map((r) => r.artworkId),
+    );
+    const byId = new Map(artworks.map((a) => [a.id, a]));
+    for (const r of rows) {
+      r.status = ReservationStatus.Released;
+      await m.save(r);
+      const a = byId.get(r.artworkId);
+      if (!a) continue;
+      a.quantityAvailable = Math.min(
+        a.quantityTotal,
+        a.quantityAvailable + r.quantity,
+      );
+      syncSoldOut(a);
+      await m.save(a);
+      if (!a.deletedAt && isPublic(a.status)) {
+        await this.artworks.emit(m, a, CatalogEvents.ArtworkUpdated);
+      }
+    }
+    this.logger.log(
+      `Hoàn tiền đơn ${p.orderNumber}: trả lại ${rows.length} tác phẩm`,
+    );
+    return rows.length;
+  }
+
+  /** Hóa đơn bán nhanh đã trả: trừ kho các tác phẩm trong hóa đơn (hết hàng => ghi log để xử lý). */
+  async sellByInvoice(m: EntityManager, p: InvoicePaidPayload): Promise<void> {
+    if (!p.items.length) return;
+    const artworks = await this.lockArtworks(
+      m,
+      p.items.map((i) => i.artworkId),
+    );
+    const byId = new Map(artworks.map((a) => [a.id, a]));
+    for (const item of p.items) {
+      const a = byId.get(item.artworkId);
+      if (!a || a.sellerId !== p.sellerId) continue;
+      if (a.quantityAvailable < item.quantity) {
+        this.logger.error(
+          `Hóa đơn ${p.invoiceNumber}: tác phẩm ${a.id} chỉ còn ${a.quantityAvailable} bản — kiểm tra lại kho`,
+        );
+      }
+      a.quantityAvailable = Math.max(0, a.quantityAvailable - item.quantity);
+      syncSoldOut(a);
+      await m.save(a);
+      if (!a.deletedAt) {
+        await this.artworks.emit(m, a, CatalogEvents.ArtworkUpdated);
+      }
+    }
   }
 }

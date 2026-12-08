@@ -1,5 +1,6 @@
 import {
   CommerceEvents,
+  InvoicePaidPayload,
   OrderCancelledPayload,
   OrderLinePayload,
   OrderPaidPayload,
@@ -7,7 +8,13 @@ import {
 import { OutboxService } from '@app/database';
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import {
+  Invoice,
+  InvoiceItem,
+  InvoiceStatus,
+} from '../invoices/invoice.entities';
 import { Payment, PaymentStatus } from '../payments/payment.entities';
+import { PromotionsService } from '../promotions/promotions.service';
 import {
   Order,
   OrderItem,
@@ -24,7 +31,10 @@ import {
 export class OrderLifecycleService {
   private readonly logger = new Logger(OrderLifecycleService.name);
 
-  constructor(private readonly outbox: OutboxService) {}
+  constructor(
+    private readonly outbox: OutboxService,
+    private readonly promotions: PromotionsService,
+  ) {}
 
   lock(m: EntityManager, id: string): Promise<Order | null> {
     return m.findOne(Order, {
@@ -74,6 +84,7 @@ export class OrderLifecycleService {
       { orderId: order.id },
       { status: SellerOrderStatus.Cancelled },
     );
+    await this.promotions.release(m, order.id);
     const payment = await m.findOne(Payment, {
       where: { orderId: order.id, status: PaymentStatus.Pending },
     });
@@ -113,6 +124,7 @@ export class OrderLifecycleService {
     payment.paidAt = paidAt;
     payment.transactionReference = reference?.slice(0, 64) ?? null;
     await m.save(payment);
+    if (payment.invoiceId) return this.invoicePaid(m, payment, paidAt);
 
     const order = payment.orderId ? await this.lock(m, payment.orderId) : null;
     if (!order) return 'needs_refund';
@@ -147,6 +159,47 @@ export class OrderLifecycleService {
       payload,
     });
     this.logger.log(`Đơn ${order.orderNumber} đã thanh toán`);
+    return 'paid';
+  }
+
+  /** Hóa đơn đã được trả. Hóa đơn đã hủy / đã trả bằng lần khác mà tiền vẫn về => cần hoàn tiền. */
+  private async invoicePaid(
+    m: EntityManager,
+    payment: Payment,
+    paidAt: Date,
+  ): Promise<'paid' | 'needs_refund'> {
+    const inv = await m.findOne(Invoice, {
+      where: { id: payment.invoiceId! },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!inv || inv.status !== InvoiceStatus.Sent) {
+      this.logger.error(
+        `Hóa đơn ${inv?.invoiceNumber ?? payment.invoiceId} (${inv?.status}) nhận tiền ${payment.amount} — cần hoàn tiền thủ công`,
+      );
+      return 'needs_refund';
+    }
+    inv.status = InvoiceStatus.Paid;
+    inv.paidAt = paidAt;
+    await m.save(inv);
+    const items = await m.find(InvoiceItem, { where: { invoiceId: inv.id } });
+    const payload: InvoicePaidPayload = {
+      invoiceId: inv.id,
+      invoiceNumber: inv.invoiceNumber,
+      sellerId: inv.sellerId,
+      buyerId: inv.buyerId,
+      totalAmount: inv.totalAmount,
+      paidAt: paidAt.toISOString(),
+      items: items.flatMap((i) =>
+        i.artworkId ? [{ artworkId: i.artworkId, quantity: i.quantity }] : [],
+      ),
+    };
+    await this.outbox.enqueue(m, {
+      aggregateType: 'Invoice',
+      aggregateId: inv.id,
+      type: CommerceEvents.InvoicePaid,
+      payload,
+    });
+    this.logger.log(`Hóa đơn ${inv.invoiceNumber} đã thanh toán`);
     return 'paid';
   }
 }

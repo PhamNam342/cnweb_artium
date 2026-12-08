@@ -1,9 +1,11 @@
 import {
   CommerceEvents,
   EventEnvelope,
+  InvoicePaidPayload,
   OrderCancelledPayload,
   OrderCreatedPayload,
   OrderPaidPayload,
+  OrderRefundedPayload,
 } from '@app/contracts';
 import { InboxService } from '@app/database';
 import { RabbitMqService } from '@app/messaging';
@@ -42,6 +44,8 @@ export class OrderEventsConsumer
         CommerceEvents.OrderCreated,
         CommerceEvents.OrderPaid,
         CommerceEvents.OrderCancelled,
+        CommerceEvents.OrderRefunded,
+        CommerceEvents.InvoicePaid,
       ],
       prefetch: 5,
       handler: async (envelope) => {
@@ -80,6 +84,20 @@ export class OrderEventsConsumer
             envelope.payload as OrderCancelledPayload,
           );
         });
+      case CommerceEvents.OrderRefunded:
+        return this.inbox.processOnce(envelope.id, CONSUMER, async (m) => {
+          await this.reservations.restock(
+            m,
+            envelope.payload as OrderRefundedPayload,
+          );
+        });
+      case CommerceEvents.InvoicePaid:
+        return this.inbox.processOnce(envelope.id, CONSUMER, (m) =>
+          this.reservations.sellByInvoice(
+            m,
+            envelope.payload as InvoicePaidPayload,
+          ),
+        );
       default:
         return false;
     }

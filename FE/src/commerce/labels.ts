@@ -1,5 +1,11 @@
 import { formatVnd } from '../artworks/units';
-import type { OrderStage, SellerOrderStatus } from './types';
+import type {
+  InvoiceStatus,
+  OrderStage,
+  PayoutStatus,
+  RefundStatus,
+  SellerOrderStatus,
+} from './types';
 
 export const vnd = (n: number) => `${formatVnd(n)} ₫`;
 
@@ -55,4 +61,43 @@ export function countdown(untilIso: string, now = Date.now()): string | null {
   if (ms <= 0) return null;
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export const INVOICE_LABEL: Record<InvoiceStatus, string> = {
+  draft: 'Nháp',
+  sent: 'Chờ thanh toán',
+  paid: 'Đã thanh toán',
+  cancelled: 'Đã hủy',
+};
+
+export const PAYOUT_LABEL: Record<PayoutStatus, string> = {
+  pending: 'Chờ xử lý',
+  processing: 'Đang chuyển khoản',
+  paid: 'Đã chuyển',
+  failed: 'Chuyển lỗi',
+};
+
+export const REFUND_LABEL: Record<RefundStatus, string> = {
+  pending: 'Chờ xử lý',
+  completed: 'Đã hoàn',
+  rejected: 'Từ chối',
+};
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+/** "Giảm 10% (tối đa 200.000 ₫)" / "Giảm 50.000 ₫". */
+export function discountText(p: {
+  discountType: 'percent' | 'fixed';
+  discountValue: number;
+  maxDiscountAmount: number | null;
+}): string {
+  return p.discountType === 'percent'
+    ? `Giảm ${p.discountValue}%${p.maxDiscountAmount ? ` (tối đa ${vnd(p.maxDiscountAmount)})` : ''}`
+    : `Giảm ${vnd(p.discountValue)}`;
 }

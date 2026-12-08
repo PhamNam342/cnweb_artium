@@ -541,7 +541,7 @@ Log mọi thông báo kết quả đã verify chữ ký (webhook PayOS, IPN / re
 
 ### `refunds`
 
-PayOS không có API hoàn tiền: admin chuyển khoản thủ công và ghi nhận ở đây.
+Cổng thanh toán không tự hoàn: admin chuyển khoản thủ công và ghi nhận ở đây. Luôn hoàn TOÀN BỘ một lần thanh toán; người mua tự yêu cầu được khi đơn đã trả và chưa phần nào được gửi.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
@@ -550,13 +550,17 @@ PayOS không có API hoàn tiền: admin chuyển khoản thủ công và ghi nh
 | `amount` | `bigint` | NOT NULL |  |
 | `reason` | `varchar(255)` | NOT NULL |  |
 | `status` | `refund_status` | NOT NULL, DEFAULT `'pending'` | pending \| completed \| rejected |
+| `requested_by` | `uuid` | REF → `identity.users`, NULL | người mua hoặc admin tạo yêu cầu |
+| `refund_account` | `jsonb` | NULL | tài khoản nhận tiền hoàn {bankName, accountNumber, accountName} |
 | `bank_transfer_ref` | `varchar(64)` | NULL |  |
+| `rejection_reason` | `varchar(255)` | NULL | lý do từ chối |
 | `processed_by` | `uuid` | REF → `identity.users`, NULL |  |
 | `processed_at` | `timestamptz` | NULL |  |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 | `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
 - **Index:** `(payment_id)`
+- **Check:** `amount > 0`
 
 ### `seller_payout_accounts`
 
@@ -595,18 +599,22 @@ Một đợt chi trả cho seller (gom nhiều seller_order đã giao thành cô
 
 ### `payout_items`
 
-Đối soát: mỗi seller_order chỉ được chi trả đúng một lần.
+Đối soát: mỗi seller_order / hóa đơn chỉ được chi trả đúng một lần. Chi trả lỗi => xóa các dòng để khoản đó rút lại được.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
 | `payout_id` | `uuid` | FK → `payouts.id` (CASCADE), NOT NULL |  |
-| `seller_order_id` | `uuid` | FK → `seller_orders.id` (RESTRICT), UNIQUE, NOT NULL |  |
-| `amount` | `bigint` | NOT NULL |  |
+| `seller_order_id` | `uuid` | FK → `seller_orders.id` (RESTRICT), UNIQUE, NULL |  |
+| `invoice_id` | `uuid` | FK → `invoices.id` (RESTRICT), UNIQUE, NULL | tiền hóa đơn bán nhanh |
+| `amount` | `bigint` | NOT NULL | tiền nghệ sĩ nhận (đã trừ phí sàn) |
+
+- **Check:** đúng 1 trong `seller_order_id` / `invoice_id`
+- **Index:** `(payout_id)`
 
 ### `invoices`
 
-Hóa đơn seller gửi khách (bán nhanh ngoài giỏ hàng), thanh toán qua PayOS.
+Hóa đơn seller gửi khách (bán nhanh ngoài giỏ hàng), thanh toán qua PayOS / VNPay. invoice_number dạng INV-YYYYMMDD-000001 (sequence `invoice_number_seq`).
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
@@ -1220,6 +1228,8 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 | `commerce.order.created` | commerce | catalog (tạo reservation) |
 | `commerce.order.paid` | commerce | catalog (confirm reservation), crm (cập nhật contact), social (thông báo seller + buyer) |
 | `commerce.order.cancelled` | commerce | catalog (release reservation), social (thông báo) |
+| `commerce.order.refunded` | commerce | catalog (trả lại kho các tác phẩm thuộc phần đơn chưa gửi) |
+| `commerce.invoice.paid` | commerce | catalog (trừ kho tác phẩm có trong hóa đơn bán nhanh) |
 | `commerce.seller_order.shipped / delivered` | commerce | social (thông báo buyer) |
 | `social.reaction.changed / social.comment.changed` | social | catalog (like_count, comment_count) |
 

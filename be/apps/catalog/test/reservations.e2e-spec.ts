@@ -313,4 +313,70 @@ describe('Catalog reservations (e2e)', () => {
       quantity_available: 0,
     });
   });
+
+  it('hoàn tiền đơn đã chốt => trả lại kho đúng các tác phẩm chưa gửi', async () => {
+    const a = await artwork({ qty: 1 });
+    const b = await artwork({ qty: 2 });
+    const orderId = randomUUID();
+    const items = [line(a), line(b)];
+    await consumer.handle(created_(orderId, items));
+    await consumer.handle(
+      env(CommerceEvents.OrderPaid, {
+        orderId,
+        orderNumber: 'ART-T-R',
+        buyerId: buyer,
+        totalAmount: 2_000_000,
+        paidAt: new Date().toISOString(),
+        items,
+        sellerIds: [seller],
+      }),
+    );
+    expect(await row(a)).toEqual({ status: 'sold_out', quantity_available: 0 });
+    const refunded = env(CommerceEvents.OrderRefunded, {
+      orderId,
+      orderNumber: 'ART-T-R',
+      buyerId: buyer,
+      amount: 1_000_000,
+      restockItems: [line(a)],
+    });
+    await consumer.handle(refunded);
+    await expect(consumer.handle(refunded)).resolves.toBe(false);
+    expect(await row(a)).toEqual({
+      status: 'published',
+      quantity_available: 1,
+    });
+    // b đã gửi đi: không trả kho
+    expect(await row(b)).toEqual({
+      status: 'published',
+      quantity_available: 1,
+    });
+    expect((await reservations(orderId)).map((r) => r.status).sort()).toEqual([
+      'confirmed',
+      'released',
+    ]);
+  });
+
+  it('hóa đơn bán nhanh đã trả => trừ kho; tác phẩm của người khác bỏ qua', async () => {
+    const a = await artwork({ qty: 2 });
+    const other = await artwork({ owner: randomUUID() });
+    await consumer.handle(
+      env(CommerceEvents.InvoicePaid, {
+        invoiceId: randomUUID(),
+        invoiceNumber: 'INV-T-1',
+        sellerId: seller,
+        buyerId: buyer,
+        totalAmount: 2_000_000,
+        paidAt: new Date().toISOString(),
+        items: [
+          { artworkId: a, quantity: 2 },
+          { artworkId: other, quantity: 1 },
+        ],
+      }),
+    );
+    expect(await row(a)).toEqual({ status: 'sold_out', quantity_available: 0 });
+    expect(await row(other)).toEqual({
+      status: 'published',
+      quantity_available: 1,
+    });
+  });
 });

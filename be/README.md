@@ -275,23 +275,77 @@ quyết định cuối cùng là catalog khi giữ hàng, nên hai người mua 
 | GET | `/api/cart` | Giỏ nhóm theo nghệ sĩ: `{groups[{seller, items[{artworkId, unitPrice, quantity, available, problem}], subtotal}], itemCount, subtotal, hasProblems}` |
 | POST | `/api/cart/items` | `{artworkId, quantity?}`. 400 nếu là tranh của mình, không mở bán, hết hàng, vượt số lượng |
 | PATCH / DELETE | `/api/cart/items/:artworkId` | Sửa số lượng `{quantity}` / bỏ khỏi giỏ |
-| POST | `/api/orders` | `{shippingAddress{fullName, phone, line1, ward?, district?, province}, buyerNote?, items?}` — bỏ `items` = đặt cả giỏ. 409 `{message, problems[]}` nếu có món không mua được |
-| GET | `/api/orders?status=&page=` · `/api/orders/:id` | Đơn mua của tôi; `stage`: reserving · awaiting_payment · paid · completed · cancelled; `payment{mode, checkoutUrl, qrCode, orderCode, expiresAt}` |
+| POST | `/api/orders` | `{shippingAddress{fullName, phone, line1, ward?, district?, province}, buyerNote?, items?, promotionCode?}` — bỏ `items` = đặt cả giỏ. 409 `{message, problems[]}` nếu có món không mua được; mã giảm giá sai / hết lượt ⇒ 400 |
+| GET | `/api/orders?status=&page=` · `/api/orders/:id` | Đơn mua của tôi; `stage`: reserving · awaiting_payment · paid · completed · cancelled · refunded; `payment{mode, checkoutUrl, qrCode, orderCode, expiresAt}`, `promotionCode`, `refund` (yêu cầu hoàn gần nhất) |
 | POST | `/api/orders/:id/cancel` | Hủy đơn chờ thanh toán (hủy luôn link PayOS) |
 | POST | `/api/orders/:id/payment/refresh` | Hỏi lại PayOS (khi người mua quay về; máy local không nhận được webhook) |
 | GET | `/api/payments/config` | `{mode: 'payos' \| 'vnpay' \| 'mock' \| 'disabled'}` — cổng dùng cho lần thanh toán mới |
 | POST | `/api/webhooks/payos` | Webhook PayOS (công khai, kiểm chữ ký bằng `PAYOS_CHECKSUM_KEY`, ghi `payment_webhook_events`, chống xử lý trùng) |
 | GET | `/api/webhooks/vnpay` | IPN VNPay (công khai, kiểm chữ ký bằng `VNPAY_HASH_SECRET`). Trả `{RspCode, Message}`: 00 · 01 không có giao dịch · 02 đã xử lý · 04 sai số tiền · 97 sai chữ ký |
-| POST | `/api/payments/vnpay/return` | `{params: {vnp_*...}}` — web gửi nguyên tham số VNPay trả về; kiểm chữ ký rồi xử lý như IPN. Trả `{orderId, success, message}` |
-| POST | `/api/payments/mock/:orderId/pay` | Chỉ ở chế độ giả lập: người mua bấm "Đã thanh toán" |
+| POST | `/api/payments/vnpay/return` | `{params: {vnp_*...}}` — web gửi nguyên tham số VNPay trả về; kiểm chữ ký rồi xử lý như IPN. Trả `{orderId, invoiceId, success, message}` (một trong hai id có giá trị) |
+| POST | `/api/payments/mock/:orderId/pay` · `/api/payments/mock/invoices/:invoiceId/pay` | Chỉ ở chế độ giả lập: người mua bấm "Đã thanh toán" |
 | GET | `/api/seller-orders?status=confirmed\|shipped\|delivered` | Đơn bán (đã thanh toán) của nghệ sĩ, kèm địa chỉ giao hàng và `counts` theo trạng thái |
 | POST | `/api/seller-orders/:id/ship` | `{carrier, trackingNumber}` |
 | POST | `/api/seller-orders/:id/deliver` | Nghệ sĩ hoặc người mua xác nhận đã giao / đã nhận |
 
+### Mã giảm giá (`/api/promotions`)
+
+Mã của **nghệ sĩ** chỉ giảm cho tác phẩm của nghệ sĩ đó, nghệ sĩ chịu (phí sàn tính trên tiền sau giảm). Mã của **sàn**
+(admin tạo, `sellerId = null`) giảm cả đơn, sàn chịu: nghệ sĩ nhận đủ, `platform_fee_amount` của phần đơn giảm tương ứng
+(có thể âm = sàn bù). Một đơn tối đa 1 mã; đơn sau giảm phải từ 10.000 ₫; hủy đơn ⇒ trả lại lượt dùng.
+
+| Method | Path | Ghi chú |
+| --- | --- | --- |
+| POST | `/api/promotions/preview` | `{code, items?}` — người mua xem trước số tiền giảm cho giỏ (hoặc "Mua ngay") |
+| GET | `/api/promotions?state=active\|inactive` | Nghệ sĩ: mã của mình · admin: mã sàn |
+| POST | `/api/promotions` | `{code, discountType: percent\|fixed, discountValue, minOrderAmount?, maxDiscountAmount?, startsAt?, endsAt?, maxUses?, maxUsesPerUser?, description?}` |
+| PATCH | `/api/promotions/:id` | Bật/tắt, mô tả, hạn, giới hạn lượt; đổi mức giảm chỉ khi chưa ai dùng |
+
+### Hóa đơn bán nhanh (`/api/invoices`)
+
+Nghệ sĩ lập hóa đơn (nháp) → gửi ⇒ có link `WEB_ORIGIN/invoices/:id` → khách đăng nhập, bấm thanh toán (cùng cổng với
+đơn hàng) ⇒ `commerce.invoice.paid` (catalog trừ kho các tác phẩm trong hóa đơn). Tiền hóa đơn (trừ phí sàn) được rút như đơn bán.
+
+| Method | Path | Ghi chú |
+| --- | --- | --- |
+| GET | `/api/invoices?status=` | Nghệ sĩ; kèm `counts` theo trạng thái (draft · sent · paid · cancelled) |
+| POST | `/api/invoices` · PUT `/api/invoices/:id` | `{customerName, customerEmail, items[{artworkId?, description, unitPrice, quantity}], discountAmount?, note?, dueAt?}` — chỉ sửa được nháp |
+| POST | `/api/invoices/:id/send` · `/api/invoices/:id/cancel` | Gửi (tổng ≥ 10.000 ₫) · hủy (nháp hoặc chưa trả) |
+| GET | `/api/invoices/:id/public` | Public: khách xem hóa đơn đã gửi (nháp ⇒ 404) |
+| POST | `/api/invoices/:id/pay` | Khách (đăng nhập) lấy link thanh toán; dùng lại link đang chờ nếu còn hạn |
+| POST | `/api/invoices/:id/payment/refresh` | Hỏi lại PayOS khi khách quay về |
+
+### Hoàn tiền (`/api/orders/:id/refund`, `/api/refunds`)
+
+Luôn hoàn toàn bộ một lần thanh toán. Cổng thanh toán không tự hoàn: admin chuyển khoản trong app ngân hàng rồi ghi nhận
+mã giao dịch. Hoàn xong ⇒ đơn `refunded`, phần chưa gửi ⇒ hủy và `commerce.order.refunded` (catalog trả lại kho).
+Có yêu cầu hoàn đang chờ ⇒ nghệ sĩ không gửi hàng được. Tiền đã nằm trong đợt chi cho nghệ sĩ ⇒ 409 (xử lý thủ công).
+
+| Method | Path | Ghi chú |
+| --- | --- | --- |
+| POST | `/api/orders/:id/refund` | Người mua: `{reason, account{bankName, accountNumber, accountName}}` — chỉ khi đơn đã trả và chưa phần nào được gửi |
+| GET | `/api/refunds?status=` · `/api/refunds/attention` | Admin: danh sách yêu cầu · khoản tiền về khi đơn / hóa đơn đã hủy |
+| POST | `/api/refunds` | Admin tạo: `{orderId \| invoiceId, reason, account?}` |
+| POST | `/api/refunds/:id/complete` · `/api/refunds/:id/reject` | `{bankTransferRef}` · `{reason}` |
+
+### Chi trả cho nghệ sĩ (`/api/payouts`)
+
+Khoản rút được: phần đơn đã **giao** từ `PAYOUT_HOLD_DAYS` ngày trước (mặc định 3) và hóa đơn đã trả từ chừng ấy ngày,
+không có hoàn tiền đang chờ / đã hoàn, chưa nằm trong đợt chi nào. Mỗi lần rút tối thiểu `PAYOUT_MIN_AMOUNT` (50.000 ₫).
+
+| Method | Path | Ghi chú |
+| --- | --- | --- |
+| GET · PUT | `/api/payouts/account` | Tài khoản nhận tiền `{bankBin, bankName, accountNumber, accountName}`; đổi số ⇒ chưa xác minh |
+| GET | `/api/payouts/summary` | Rút được · đang chờ · đang chuyển · đã nhận (kèm danh sách khoản) |
+| POST | `/api/payouts` · GET `/api/payouts` | Rút toàn bộ số rút được · lịch sử |
+| GET | `/api/payouts/admin?status=` | Admin: mọi đợt chi |
+| POST | `/api/payouts/:id/processing` · `/paid` · `/failed` | Admin: đang chuyển · đã chuyển `{transferReference}` (tài khoản ⇒ đã xác minh) · lỗi `{reason}` (các khoản quay lại "rút được") |
+
 ### Chọn cổng thanh toán
 
 `PAYMENT_PROVIDER=auto` (mặc định): đủ khóa PayOS ⇒ PayOS; không thì đủ khóa VNPay ⇒ VNPay; không thì giả lập
-(nếu `PAYMENT_MOCK_ENABLED=true`). Đặt `payos` / `vnpay` / `mock` để ép một cổng. Mỗi lần thanh toán lưu cổng của nó
+(nếu `PAYMENT_MOCK_ENABLED=true` — mặc định **tắt**; `NODE_ENV=production` mà bật thì commerce không khởi động).
+Đặt `payos` / `vnpay` / `mock` để ép một cổng. Mỗi lần thanh toán lưu cổng của nó
 (`payments.provider`), nên đổi cổng không ảnh hưởng đơn đang chờ.
 
 - **Giả lập**: link thanh toán trỏ tới trang `/payments/mock/:orderId` của web, có nút "Đã thanh toán". Đủ để demo trọn luồng.

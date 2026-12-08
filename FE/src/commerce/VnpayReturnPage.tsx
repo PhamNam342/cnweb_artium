@@ -11,7 +11,8 @@ export interface PaymentNotice {
 
 /**
  * VNPay chuyển người mua về đây (vnp_ReturnUrl) kèm các tham số vnp_* đã ký.
- * Gửi nguyên tham số lên server để kiểm chữ ký và ghi nhận kết quả, rồi mở trang đơn hàng.
+ * Gửi nguyên tham số lên server để kiểm chữ ký và ghi nhận kết quả, rồi mở trang đơn hàng
+ * (hoặc trang hóa đơn nếu đó là thanh toán hóa đơn).
  */
 export function VnpayReturnPage() {
   const [params] = useSearchParams();
@@ -26,7 +27,8 @@ export function VnpayReturnPage() {
     paymentsApi.vnpayReturn(vnp).then(
       (r) => {
         const notice: PaymentNotice = { ok: r.success, text: r.message };
-        navigate(`/orders/${r.orderId}`, { replace: true, state: { paymentNotice: notice } });
+        const to = r.invoiceId ? `/invoices/${r.invoiceId}` : `/orders/${r.orderId}`;
+        navigate(to, { replace: true, state: { paymentNotice: notice } });
       },
       (e: unknown) =>
         setError(e instanceof ApiError ? e.message : 'Không xác nhận được kết quả thanh toán'),
