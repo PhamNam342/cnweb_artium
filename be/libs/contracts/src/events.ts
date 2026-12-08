@@ -208,3 +208,10 @@ export interface SellerOrderShipmentPayload {
   carrier?: string | null;
   trackingNumber?: string | null;
 }
+
+export interface SellerOrderDeliveredPayload extends SellerOrderShipmentPayload {
+  /** Người xác nhận đã giao: người mua hoặc nghệ sĩ. */
+  confirmedById: string;
+  /** Tất cả phần đơn đã giao và đơn mua đã chuyển sang hoàn tất. */
+  orderCompleted: boolean;
+}

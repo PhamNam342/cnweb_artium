@@ -5,10 +5,14 @@ import { followsMock } from './follows/follows.mock';
 import type { FollowActionResult, FollowStats } from './follows/types';
 import type {
   CreateMomentBody,
+  MarkAllReadResult,
+  MarkReadResult,
   Moment,
   MomentMediaType,
   MomentUploadTicket,
+  NotificationItem,
   Page,
+  UnreadCountResult,
   UserSummary,
 } from './types';
 
@@ -115,4 +119,19 @@ export const momentsApi = {
       signal,
       query: { status, page: String(page), pageSize: '24' },
     }),
+};
+
+export const notificationsApi = {
+  list: (q: { page?: number; pageSize?: number } = {}, signal?: AbortSignal) =>
+    api<Page<NotificationItem>>('/notifications', {
+      signal,
+      query: {
+        page: q.page ? String(q.page) : undefined,
+        pageSize: q.pageSize ? String(q.pageSize) : undefined,
+      },
+    }),
+  unreadCount: (signal?: AbortSignal) =>
+    api<UnreadCountResult>('/notifications/unread-count', { signal }),
+  markRead: (id: string) => api<MarkReadResult>(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllRead: () => api<MarkAllReadResult>('/notifications/read-all', { method: 'POST' }),
 };
