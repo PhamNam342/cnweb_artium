@@ -32,6 +32,7 @@ import {
 } from './artwork-rules';
 import {
   ArtworkSort,
+  ArtworkStatsResponse,
   SIZE_BUCKETS,
   InventoryQueryDto,
   PublicArtworkQueryDto,
@@ -363,6 +364,26 @@ export class ArtworksService {
     }
     const [res] = await this.hydrate([a], isOwner);
     return res;
+  }
+
+  /** Tổng hợp số liệu công khai của một nghệ sĩ bằng 1 câu SQL, không tải danh sách tác phẩm. */
+  async publicStats(sellerSlug: string): Promise<ArtworkStatsResponse> {
+    const [row] = await this.dataSource.query<ArtworkStatsResponse[]>(
+      `SELECT
+         COUNT(*)::int AS "artworkCount",
+         COUNT(*) FILTER (WHERE a.status = 'sold_out' OR a.listing_type = 'sold')::int AS "soldCount",
+         COALESCE(SUM(a.like_count), 0)::int AS "likeCount",
+         COALESCE(SUM(a.comment_count), 0)::int AS "commentCount"
+       FROM artworks a
+       JOIN seller_summaries s ON s.seller_id = a.seller_id
+       WHERE s.slug = $1
+         AND a.status = ANY($2)
+         AND a.deleted_at IS NULL`,
+      [sellerSlug, PUBLIC_STATUSES],
+    );
+    return (
+      row ?? { artworkCount: 0, soldCount: 0, likeCount: 0, commentCount: 0 }
+    );
   }
 
   async listPublic(q: PublicArtworkQueryDto): Promise<Page<ArtworkResponse>> {

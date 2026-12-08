@@ -91,6 +91,13 @@ export interface PublicArtwork extends Artwork {
   seller: SellerSummary | null;
 }
 
+export interface ArtworkStats {
+  artworkCount: number;
+  soldCount: number;
+  likeCount: number;
+  commentCount: number;
+}
+
 export interface Page<T> {
   items: T[];
   total: number;

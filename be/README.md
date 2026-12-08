@@ -175,6 +175,7 @@ Giá tính bằng VND (số nguyên).
 | Method | Đường dẫn | Ghi chú |
 | --- | --- | --- |
 | GET | `/api/artworks` | Công khai: `sellerId`, `sellerSlug`, `tag` (slug), `tags` (nhiều slug, có ít nhất một), `q`, `listingType`, `minPrice` / `maxPrice` (VND), `orientation` (portrait \| landscape \| square), `size` (small \| medium \| large \| xlarge \| oversized, theo cạnh dài nhất), `sort` (… \| popular), `page`, `pageSize` |
+| GET | `/api/artworks/stats?sellerSlug=` | Công khai: tổng hợp 1 câu SQL cho hồ sơ nghệ sĩ `{artworkCount, soldCount, likeCount, commentCount}` (tính các tác phẩm `published` + `sold_out` chưa xóa) |
 | GET | `/api/artworks/:id` | Công khai (chủ tác phẩm xem trước được cả bản nháp) |
 | GET | `/api/artworks/mine` | (seller) Kho: `status` (mặc định ẩn archived, `all`), `folderId` (uuid / `none`), `tagId`, `q`, `sort` + `counts` theo trạng thái |
 | GET | `/api/artworks/mine/:id` | (seller) |
