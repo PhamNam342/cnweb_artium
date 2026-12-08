@@ -42,7 +42,9 @@ export const reactionsMock = {
     maybeFail();
     const k = keyOf(type, id);
     const cur = stateOf(type, id);
-    const next: ReactionState = !cur.liked ? cur : { liked: false, count: Math.max(0, cur.count - 1) };
+    const next: ReactionState = !cur.liked
+      ? cur
+      : { liked: false, count: Math.max(0, cur.count - 1) };
     store.set(k, next);
     return next;
   },
