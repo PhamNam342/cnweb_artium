@@ -22,6 +22,12 @@ export const NotificationTypes = {
   OrderCancelled: 'order.cancelled',
   OrderRefunded: 'order.refunded',
   SellerOrderShipped: 'seller_order.shipped',
+  EventRegistered: 'event.registered',
+  EventWaitlisted: 'event.waitlisted',
+  EventPromoted: 'event.promoted',
+  EventCancelled: 'event.cancelled',
+  OrganizerEventRegistered: 'organizer.event.registered',
+  FollowedArtistEventPublished: 'followed_artist.event.published',
 } as const;
 
 export type NotificationType =

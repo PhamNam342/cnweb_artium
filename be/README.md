@@ -442,3 +442,30 @@ Thông báo in-app khi có tương tác xã hội (tạo cùng transaction với
 - Loại thông báo (`type`): `social.reaction.created`, `social.comment.created`, `social.comment.replied`, `social.followed`, `order.paid` (cho người bán), `seller_order.shipped` (cho người mua).
 - Tự tương tác không sinh thông báo. Tym và theo dõi có unique partial index `(user_id, type, actor_id, target_type, target_id)` nên lặp lại không sinh thông báo trùng.
 - Seed (`npm run seed`) tạo 4 thông báo mẫu cho `lan.nguyen` và `minh.tran`.
+
+## API Social: sự kiện (`/api/events`)
+
+Sự kiện miễn phí do nghệ sĩ tổ chức (triển lãm, khai mạc, workshop, talk, online). Người xem đăng ký giữ chỗ; hết chỗ thì vào danh sách chờ và được đôn lên khi có người hủy. Bảng: `events`, `event_registrations`, `event_artworks` (migration `1764900000000-Events`).
+
+| Method | Đường dẫn | Quyền | Ghi chú |
+| --- | --- | --- | --- |
+| GET | `/api/events?when=upcoming\|past&type&organizerId&q&page&pageSize` | Công khai | Chỉ sự kiện đã đăng + công khai. `upcoming`: chưa kết thúc, gần nhất trước |
+| GET | `/api/events/:id` | Công khai | Chi tiết + `artworks` + `myRegistration` (nếu đăng nhập). Bản nháp: chỉ người tổ chức (khác: 404) |
+| GET | `/api/events/registrations/me?when` | Đăng nhập | Sự kiện tôi đã đăng ký (gồm danh sách chờ, kèm `waitlistPosition`) |
+| POST | `/api/events/:id/register` `{guestCount?}` | Đăng nhập | 1–4 người. Còn chỗ → `registered`, hết → `waitlisted`. Đã đăng ký → 409 |
+| DELETE | `/api/events/:id/register` | Đăng nhập | Hủy (trước giờ bắt đầu). Nhả chỗ → đôn danh sách chờ |
+| GET | `/api/events/mine?status` | Seller/Admin | Sự kiện tôi tổ chức + `counts` theo trạng thái |
+| POST | `/api/events/upload-ticket` | Seller/Admin | Vé upload ảnh bìa lên Cloudinary (`<root>/events/<userId>/…`) |
+| POST | `/api/events` | Seller/Admin | Tạo bản nháp. Body `SaveEventDto` (gửi đủ form) |
+| PUT | `/api/events/:id` | Người tổ chức | Sửa (không sửa được khi đã hủy / đã kết thúc). `cover`: bỏ trống = giữ, `null` = gỡ |
+| POST | `/api/events/:id/publish` | Người tổ chức | Nháp → đã đăng; báo người theo dõi (nếu công khai) |
+| POST | `/api/events/:id/cancel` | Người tổ chức | Hủy; báo mọi người đã đăng ký / đang chờ |
+| DELETE | `/api/events/:id` | Người tổ chức | Chỉ xóa được bản nháp |
+| PUT | `/api/events/:id/artworks` `{items:[{artworkId,isFeatured}]}` | Người tổ chức | Thay danh sách tác phẩm trưng bày (≤ 24, chỉ tác phẩm công khai của mình) |
+| GET | `/api/events/:id/registrations?status` | Người tổ chức | Danh sách đăng ký + `stats` |
+
+- `registered_count` = tổng `guest_count` của các đăng ký đang `registered`; CHECK `registered_count <= capacity`. Đăng ký / hủy / đổi số chỗ khóa dòng `events` (`FOR UPDATE`) nên bấm cùng lúc không vượt số chỗ.
+- Đôn danh sách chờ: theo thứ tự đăng ký, ai vừa đủ chỗ thì vào (người cần nhiều chỗ chưa vừa không chặn người sau). Tăng số chỗ cũng đôn; giảm dưới số đã giữ → 400.
+- Hủy rồi đăng ký lại: dùng lại dòng cũ (unique `event_id, user_id`), xếp cuối hàng chờ.
+- Sự kiện online: `location.url` chỉ trả cho người tổ chức và người đã có chỗ; người khác nhận `url: null`.
+- Thông báo: `event.registered`, `event.waitlisted`, `event.promoted`, `event.cancelled` (người tham dự); `organizer.event.registered` (người tổ chức); `followed_artist.event.published` (người theo dõi).

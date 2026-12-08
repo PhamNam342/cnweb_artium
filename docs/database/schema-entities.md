@@ -846,6 +846,8 @@ Sự kiện (triển lãm, workshop...). Phiên bản này chỉ hỗ trợ sự
 
 - **Index:** `(organizer_id, status)`
 - **Index:** `(status, starts_at)`
+- **CHECK:** `ends_at > starts_at`; `capacity IS NULL OR capacity > 0`; `registered_count >= 0 AND (capacity IS NULL OR registered_count <= capacity)`; `registration_deadline IS NULL OR registration_deadline <= ends_at`
+- `registered_count` = tổng `guest_count` của các đăng ký `registered` (số chỗ đã giữ, tính cả người đi cùng).
 
 ### `event_registrations`
 
@@ -868,6 +870,8 @@ Sự kiện (triển lãm, workshop...). Phiên bản này chỉ hỗ trợ sự
 - **Unique:** `(event_id, user_id)`
 - **Unique:** `(event_id, guest_email)`
 - **Index:** `(event_id, status)`
+- **Index:** `(user_id)`
+- **CHECK:** `guest_count BETWEEN 1 AND 10` (API cho mỗi lần đăng ký online tối đa 4)
 
 ### `event_artworks`
 
@@ -947,7 +951,7 @@ Thông báo in-app (thay activity_feeds + notification_history cũ).
 | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
 | `user_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
 | `actor_id` | `uuid` | REF → `identity.users`, NULL | người thực hiện hành động (null với hệ thống) |
-| `type` | `varchar(64)` | NOT NULL | social.reaction.created \| social.comment.created \| social.comment.replied \| social.followed \| order.paid \| seller_order.shipped |
+| `type` | `varchar(64)` | NOT NULL | social.reaction.created \| social.comment.created \| social.comment.replied \| social.followed \| order.paid \| seller_order.shipped \| event.registered \| event.waitlisted \| event.promoted \| event.cancelled \| organizer.event.registered \| followed_artist.event.published |
 | `target_type` | `varchar(32)` | NULL | artwork \| moment \| comment \| user \| order \| seller_order |
 | `target_id` | `uuid` | NULL | id đối tượng liên quan để chặn trùng + lọc |
 | `title` | `varchar(255)` | NOT NULL |  |

@@ -1,0 +1,114 @@
+export type EventType = 'exhibition' | 'opening' | 'workshop' | 'talk' | 'online';
+export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed';
+export type EventVisibility = 'public' | 'invite_only';
+export type EventPhase = 'upcoming' | 'ongoing' | 'ended';
+export type RegistrationStatus = 'registered' | 'waitlisted' | 'cancelled';
+
+export interface EventLocation {
+  mode: 'offline' | 'online';
+  venue?: string | null;
+  address?: string | null;
+  url?: string | null;
+}
+
+export interface EventPerson {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  sellerSlug: string | null;
+}
+
+export interface EventSummary {
+  id: string;
+  title: string;
+  type: EventType;
+  status: EventStatus;
+  visibility: EventVisibility;
+  phase: EventPhase;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  location: EventLocation;
+  coverImageUrl: string | null;
+  capacity: number | null;
+  registeredCount: number;
+  /** null = không giới hạn. */
+  seatsLeft: number | null;
+  waitlistCount: number;
+  registrationOpen: boolean;
+  registrationDeadline: string | null;
+  organizer: EventPerson;
+}
+
+export interface EventArtwork {
+  id: string;
+  title: string;
+  coverImageUrl: string | null;
+  isFeatured: boolean;
+}
+
+export interface MyRegistration {
+  id: string;
+  status: RegistrationStatus;
+  guestCount: number;
+  waitlistPosition: number | null;
+  checkedInAt: string | null;
+  createdAt: string;
+}
+
+export interface EventDetail extends EventSummary {
+  description: string | null;
+  publishedAt: string | null;
+  cancelledAt: string | null;
+  artworks: EventArtwork[];
+  myRegistration: MyRegistration | null;
+  isOrganizer: boolean;
+}
+
+export interface Registration {
+  id: string;
+  user: EventPerson | null;
+  guestName: string | null;
+  guestEmail: string | null;
+  guestCount: number;
+  status: RegistrationStatus;
+  source: 'online' | 'invite' | 'walk_in';
+  waitlistPosition: number | null;
+  checkedInAt: string | null;
+  createdAt: string;
+}
+
+export interface RegistrationStats {
+  seats: number;
+  registered: number;
+  waitlisted: number;
+  cancelled: number;
+}
+
+export interface EventCover {
+  publicId: string;
+  version: number;
+  signature: string;
+}
+
+/** Form tạo / sửa. cover: bỏ trống = giữ ảnh cũ, null = gỡ ảnh. */
+export interface EventInput {
+  title: string;
+  description: string | null;
+  type: EventType;
+  visibility: EventVisibility;
+  startsAt: string;
+  endsAt: string;
+  location: EventLocation;
+  capacity: number | null;
+  registrationDeadline: string | null;
+  cover?: EventCover | null;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
