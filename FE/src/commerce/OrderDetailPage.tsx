@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Dialog } from '../components/Dialog';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../lib/api';
 import { ordersApi, sellerOrdersApi } from './commerce-api';
@@ -10,7 +11,7 @@ import {
   STAGE_LABEL,
   vnd,
 } from './labels';
-import type { Order, PaymentMode } from './types';
+import type { BankAccount, Order, PaymentMode } from './types';
 import type { PaymentNotice } from './VnpayReturnPage';
 
 const GATEWAY_LABEL: Partial<Record<PaymentMode, string>> = {
@@ -37,6 +38,7 @@ export function OrderDetailPage() {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [polls, setPolls] = useState(0);
+  const [refunding, setRefunding] = useState(false);
 
   const load = useCallback(
     (signal?: AbortSignal) =>
@@ -106,6 +108,11 @@ export function OrderDetailPage() {
 
   const left = order.payment ? countdown(order.payment.expiresAt, now) : null;
   const pay = order.payment;
+  const refund = order.refund;
+  const canRefund =
+    order.status === 'paid' &&
+    order.sellerOrders.every((s) => s.status === 'confirmed') &&
+    (!refund || refund.status === 'rejected');
 
   return (
     <div className="commerce-page">
@@ -211,6 +218,43 @@ export function OrderDetailPage() {
       {order.stage === 'completed' && (
         <p className="alert alert--success">Đơn đã hoàn tất. Cảm ơn bạn đã ủng hộ nghệ sĩ!</p>
       )}
+      {refund?.status === 'pending' && (
+        <p className="alert alert--info" role="status">
+          Đã gửi yêu cầu hủy đơn và hoàn {vnd(refund.amount)} lúc {formatDateTime(refund.createdAt)}
+          . Artium sẽ chuyển khoản về tài khoản của bạn trong 1–3 ngày làm việc.
+        </p>
+      )}
+      {refund?.status === 'completed' && (
+        <p className="alert alert--success">
+          Đã hoàn {vnd(refund.amount)}
+          {refund.processedAt && ` lúc ${formatDateTime(refund.processedAt)}`}
+          {refund.bankTransferRef && ` · Mã giao dịch ${refund.bankTransferRef}`}.
+        </p>
+      )}
+      {refund?.status === 'rejected' && (
+        <p className="alert alert--error">
+          Yêu cầu hoàn tiền bị từ chối
+          {refund.rejectionReason ? `: ${refund.rejectionReason}` : ''}.
+        </p>
+      )}
+      {canRefund && (
+        <p className="refund-cta">
+          Đổi ý? Bạn có thể hủy đơn và nhận lại tiền khi nghệ sĩ chưa gửi hàng.{' '}
+          <button type="button" className="btn-link" onClick={() => setRefunding(true)}>
+            Hủy đơn và hoàn tiền
+          </button>
+        </p>
+      )}
+      {refunding && (
+        <RefundDialog
+          order={order}
+          onClose={() => setRefunding(false)}
+          onDone={(o) => {
+            setRefunding(false);
+            setOrder(o);
+          }}
+        />
+      )}
 
       <div className="checkout-layout">
         <div className="checkout-layout__main">
@@ -285,6 +329,12 @@ export function OrderDetailPage() {
               <dt>Vận chuyển</dt>
               <dd>{order.shippingAmount ? vnd(order.shippingAmount) : 'Miễn phí'}</dd>
             </div>
+            {order.discountAmount > 0 && (
+              <div className="summary-card__discount">
+                <dt>Giảm giá{order.promotionCode && ` (${order.promotionCode})`}</dt>
+                <dd>−{vnd(order.discountAmount)}</dd>
+              </div>
+            )}
             <div className="summary-card__total">
               <dt>Tổng</dt>
               <dd>{vnd(order.totalAmount)}</dd>
@@ -293,5 +343,102 @@ export function OrderDetailPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Hủy đơn đã thanh toán: lý do + tài khoản nhận tiền hoàn (Artium chuyển khoản thủ công). */
+function RefundDialog({
+  order,
+  onClose,
+  onDone,
+}: {
+  order: Order;
+  onClose: () => void;
+  onDone: (o: Order) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [account, setAccount] = useState<BankAccount>({
+    bankName: '',
+    accountNumber: '',
+    accountName: '',
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof BankAccount) => (e: { target: { value: string } }) =>
+    setAccount((a) => ({ ...a, [k]: e.target.value }));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (reason.trim().length < 5) return setError('Vui lòng cho biết lý do (ít nhất 5 ký tự)');
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await ordersApi.requestRefund(order.id, { reason: reason.trim(), account }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không gửi được yêu cầu');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title={`Hủy đơn ${order.orderNumber} và hoàn tiền`} onClose={onClose}>
+      <form className="dialog-form" onSubmit={(e) => void submit(e)} noValidate>
+        <p className="field__hint">
+          Số tiền hoàn: <strong>{vnd(order.totalAmount)}</strong>. Nghệ sĩ sẽ tạm dừng gửi hàng
+          trong lúc Artium xử lý yêu cầu.
+        </p>
+        <label className="field">
+          <span className="field__label">Lý do</span>
+          <textarea
+            className="input"
+            rows={2}
+            maxLength={255}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            autoFocus
+          />
+        </label>
+        <label className="field">
+          <span className="field__label">Ngân hàng nhận tiền</span>
+          <input
+            className="input"
+            placeholder="VD: Vietcombank"
+            value={account.bankName}
+            onChange={set('bankName')}
+          />
+        </label>
+        <label className="field">
+          <span className="field__label">Số tài khoản</span>
+          <input
+            className="input"
+            inputMode="numeric"
+            value={account.accountNumber}
+            onChange={set('accountNumber')}
+          />
+        </label>
+        <label className="field">
+          <span className="field__label">Tên chủ tài khoản</span>
+          <input
+            className="input"
+            value={account.accountName}
+            onChange={set('accountName')}
+            style={{ textTransform: 'uppercase' }}
+          />
+        </label>
+        {error && (
+          <p className="field__error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal__footer-actions">
+          <button type="button" className="btn btn--outline" onClick={onClose}>
+            Đóng
+          </button>
+          <button type="submit" className="btn btn--danger" disabled={busy}>
+            {busy ? 'Đang gửi…' : 'Gửi yêu cầu hoàn tiền'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

@@ -1,13 +1,18 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
 import { money } from '../common/money';
+import { Invoice } from '../invoices/invoice.entities';
+import { Order } from '../orders/order.entities';
 
 export enum PaymentStatus {
   Pending = 'pending',
@@ -32,7 +37,7 @@ export enum WebhookStatus {
 }
 
 /**
- * Một lần tạo link thanh toán cho đơn (sau này cả hóa đơn: invoice_id), qua PayOS / VNPay / giả lập.
+ * Một lần tạo link thanh toán cho đơn hàng HOẶC hóa đơn (invoice_id), qua PayOS / VNPay / giả lập.
  * order_code là số nguyên lấy từ sequence: orderCode của PayOS, vnp_TxnRef của VNPay.
  */
 @Entity('payments')
@@ -41,6 +46,10 @@ export enum WebhookStatus {
 @Index('idx_payments_order', ['orderId'])
 @Index('idx_payments_invoice', ['invoiceId'])
 @Index('idx_payments_status_expires', ['status', 'expiresAt'])
+@Check(
+  'chk_payments_one_target',
+  `("order_id" IS NULL) <> ("invoice_id" IS NULL)`,
+)
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -48,9 +57,23 @@ export class Payment {
   @Column({ name: 'order_id', type: 'uuid', nullable: true })
   orderId!: string | null;
 
-  /** Hóa đơn bán nhanh (chưa làm) — chưa có FK. */
+  @ManyToOne(() => Order, { onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'order_id',
+    foreignKeyConstraintName: 'fk_payments_order',
+  })
+  order?: Order;
+
+  /** Hóa đơn bán nhanh của nghệ sĩ. Đúng 1 trong order_id / invoice_id. */
   @Column({ name: 'invoice_id', type: 'uuid', nullable: true })
   invoiceId!: string | null;
+
+  @ManyToOne(() => Invoice, { onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'invoice_id',
+    foreignKeyConstraintName: 'fk_payments_invoice',
+  })
+  invoice?: Invoice;
 
   @Column({
     type: 'enum',

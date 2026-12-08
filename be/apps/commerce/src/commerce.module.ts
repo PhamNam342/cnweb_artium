@@ -9,10 +9,15 @@ import { join } from 'node:path';
 import { CartModule } from './cart/cart.module';
 import { CatalogProjectionModule } from './catalog/catalog.module';
 import { commerceEnvSchema } from './config/commerce-env';
+import { InvoicesModule } from './invoices/invoices.module';
 import { OrdersModule } from './orders/orders.module';
+import { PayoutsModule } from './payouts/payouts.module';
+import { PromotionsModule } from './promotions/promotions.module';
+import { RefundsModule } from './refunds/refunds.module';
 
 /**
- * Commerce service: giỏ hàng, đặt hàng, thanh toán PayOS (hoặc giả lập), đơn bán của nghệ sĩ.
+ * Commerce service: giỏ hàng, đặt hàng, mã giảm giá, thanh toán PayOS / VNPay (hoặc giả lập),
+ * đơn bán của nghệ sĩ, hóa đơn bán nhanh, hoàn tiền, chi trả cho nghệ sĩ.
  * Luồng: POST /orders → commerce.order.created → catalog giữ hàng → catalog.reservation.succeeded
  * → tạo link thanh toán → webhook PayOS → commerce.order.paid → nghệ sĩ gửi hàng → đã giao.
  */
@@ -28,6 +33,10 @@ import { OrdersModule } from './orders/orders.module';
     CatalogProjectionModule,
     CartModule,
     OrdersModule,
+    PromotionsModule,
+    InvoicesModule,
+    RefundsModule,
+    PayoutsModule,
   ],
 })
 export class CommerceModule {}

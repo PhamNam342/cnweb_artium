@@ -14,7 +14,12 @@ import { InventoryPage } from './artworks/InventoryPage';
 import { MomentsPage } from './social/moments/MomentsPage';
 import { CartPage } from './commerce/CartPage';
 import { CheckoutPage } from './commerce/CheckoutPage';
-import { MockPaymentPage } from './commerce/MockPaymentPage';
+import { MockInvoicePaymentPage, MockPaymentPage } from './commerce/MockPaymentPage';
+import { InvoiceEditorPage, InvoicesPage } from './commerce/InvoicesPage';
+import { InvoicePayPage } from './commerce/InvoicePayPage';
+import { PayoutsPage } from './commerce/PayoutsPage';
+import { PromotionsPage } from './commerce/PromotionsPage';
+import { AdminPage, RequireAdmin } from './admin/AdminPage';
 import { VnpayReturnPage } from './commerce/VnpayReturnPage';
 import { OrderDetailPage } from './commerce/OrderDetailPage';
 import { OrdersPage } from './commerce/OrdersPage';
@@ -38,6 +43,16 @@ const signedIn = (page: ReactNode) => (
 function ArtistRoute() {
   const { slug } = useParams();
   return <ArtistPage key={slug} />;
+}
+
+function InvoiceEditRoute() {
+  const { id } = useParams();
+  return <InvoiceEditorPage key={id} />;
+}
+
+function InvoicePayRoute() {
+  const { id } = useParams();
+  return <InvoicePayPage key={id} />;
 }
 
 function ArtworkRoute() {
@@ -116,6 +131,32 @@ export default function App() {
         }
       />
       <Route path="/studio/orders" element={studio(<SellerOrdersPage />)} />
+      <Route path="/studio/invoices" element={studio(<InvoicesPage />)} />
+      <Route path="/studio/invoices/new" element={studio(<InvoiceEditorPage key="new" />)} />
+      <Route path="/studio/invoices/:id" element={studio(<InvoiceEditRoute />)} />
+      <Route path="/studio/promotions" element={studio(<PromotionsPage />)} />
+      <Route path="/studio/payouts" element={studio(<PayoutsPage />)} />
+      <Route path="/invoices/:id" element={signedIn(<InvoicePayRoute />)} />
+      <Route
+        path="/payments/mock/invoice/:invoiceId"
+        element={
+          <RequireAuth>
+            <MockInvoicePaymentPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <RequireAuth>
+            <RequireAdmin>
+              <AppLayout>
+                <AdminPage />
+              </AppLayout>
+            </RequireAdmin>
+          </RequireAuth>
+        }
+      />
       <Route path="/artworks/:id" element={signedIn(<ArtworkRoute />)} />
       <Route
         path="/artists/:slug"

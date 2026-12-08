@@ -148,13 +148,14 @@ describe('Commerce + VNPay (e2e)', () => {
   afterAll(async () => {
     const ids = (
       await ds.query<{ id: string }[]>(
-        `SELECT id FROM orders WHERE buyer_id = $1`,
-        [buyer],
+        `SELECT id FROM orders WHERE buyer_id = $1
+         UNION ALL SELECT id FROM invoices WHERE seller_id = $2`,
+        [buyer, seller],
       )
     ).map((r) => r.id);
     const codes = (
       await ds.query<{ c: string }[]>(
-        `SELECT order_code::text AS c FROM payments WHERE order_id = ANY($1)`,
+        `SELECT order_code::text AS c FROM payments WHERE order_id = ANY($1) OR invoice_id = ANY($1)`,
         [ids],
       )
     ).map((r) => r.c);
@@ -163,8 +164,12 @@ describe('Commerce + VNPay (e2e)', () => {
       [codes],
     );
     await ds.query(`DELETE FROM outbox WHERE aggregate_id = ANY($1)`, [ids]);
-    await ds.query(`DELETE FROM payments WHERE order_id = ANY($1)`, [ids]);
+    await ds.query(
+      `DELETE FROM payments WHERE order_id = ANY($1) OR invoice_id = ANY($1)`,
+      [ids],
+    );
     await ds.query(`DELETE FROM orders WHERE id = ANY($1)`, [ids]);
+    await ds.query(`DELETE FROM invoices WHERE id = ANY($1)`, [ids]);
     await ds.query(`DELETE FROM artwork_summaries WHERE artwork_id = ANY($1)`, [
       artworks,
     ]);
@@ -254,6 +259,7 @@ describe('Commerce + VNPay (e2e)', () => {
       .body as ReturnBody;
     expect(r).toEqual({
       orderId: o.id,
+      invoiceId: null,
       success: false,
       message: 'Người mua hủy thanh toán',
     });
@@ -303,5 +309,58 @@ describe('Commerce + VNPay (e2e)', () => {
     await back({ ...params, vnp_ResponseCode: '24' }).expect(400);
     await back(params, stranger).expect(403);
     expect((await status(o.id)).stage).toBe('awaiting_payment');
+  });
+
+  it('hóa đơn: link VNPay, lỗi thì trả lại được, IPN thành công => hóa đơn đã trả', async () => {
+    const sellerAuth = {
+      Authorization: `Bearer ${jwt.sign({ sub: seller, email: 's@t.vn', role: UserRole.Seller, ev: true })}`,
+    };
+    const inv = (
+      await http()
+        .post('/api/invoices')
+        .set(sellerAuth)
+        .send({
+          customerName: 'Khách VNPay',
+          customerEmail: 'k@t.vn',
+          items: [{ description: 'Commission', unitPrice: PRICE, quantity: 1 }],
+        })
+        .expect(201)
+    ).body as { id: string };
+    await http()
+      .post(`/api/invoices/${inv.id}/send`)
+      .set(sellerAuth)
+      .expect(200);
+    type Pub = {
+      status: string;
+      payment: { orderCode: number; checkoutUrl: string; status: string };
+    };
+    let pub = (
+      await http().post(`/api/invoices/${inv.id}/pay`).set(auth()).expect(200)
+    ).body as Pub;
+    const url = new URL(pub.payment.checkoutUrl);
+    expect(url.searchParams.get('vnp_Amount')).toBe(String(PRICE * 100));
+    expect(url.searchParams.get('vnp_ReturnUrl')).toBe(
+      'https://artium.test/payments/vnpay/return',
+    );
+
+    const fail = (
+      await back(vnp(pub.payment.orderCode, PRICE, '51')).expect(200)
+    ).body as ReturnBody & { invoiceId: string };
+    expect(fail).toMatchObject({
+      orderId: null,
+      invoiceId: inv.id,
+      success: false,
+    });
+    pub = (
+      await http().post(`/api/invoices/${inv.id}/pay`).set(auth()).expect(200)
+    ).body as Pub;
+    expect(pub.payment.status).toBe('pending');
+    await back(vnp(pub.payment.orderCode, PRICE), stranger).expect(403);
+    expect((await ipn(vnp(pub.payment.orderCode, PRICE))).RspCode).toBe('00');
+    expect((await ipn(vnp(pub.payment.orderCode, PRICE))).RspCode).toBe('02');
+    const done = (
+      await http().get(`/api/invoices/${inv.id}/public`).expect(200)
+    ).body as Pub;
+    expect(done.status).toBe('paid');
   });
 });

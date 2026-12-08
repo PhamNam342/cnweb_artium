@@ -127,6 +127,10 @@ export const CommerceEvents = {
   OrderCancelled: 'commerce.order.cancelled',
   SellerOrderShipped: 'commerce.seller_order.shipped',
   SellerOrderDelivered: 'commerce.seller_order.delivered',
+  /** Đã hoàn tiền đơn đã thanh toán => catalog trả lại hàng cho các phần chưa gửi. */
+  OrderRefunded: 'commerce.order.refunded',
+  /** Khách đã trả hóa đơn => catalog trừ kho các tác phẩm có trong hóa đơn. */
+  InvoicePaid: 'commerce.invoice.paid',
 } as const;
 
 export interface OrderLinePayload {
@@ -162,6 +166,26 @@ export interface OrderCancelledPayload {
   buyerId: string;
   reason: string;
   items: OrderLinePayload[];
+}
+
+export interface OrderRefundedPayload {
+  orderId: string;
+  orderNumber: string;
+  buyerId: string;
+  amount: number;
+  /** Tác phẩm được trả lại kho (thuộc phần đơn CHƯA gửi hàng). */
+  restockItems: OrderLinePayload[];
+}
+
+export interface InvoicePaidPayload {
+  invoiceId: string;
+  invoiceNumber: string;
+  sellerId: string;
+  buyerId: string | null;
+  totalAmount: number;
+  paidAt: string;
+  /** Dòng hóa đơn gắn với tác phẩm (dòng dịch vụ không có). */
+  items: { artworkId: string; quantity: number }[];
 }
 
 export interface ReservationProblem {

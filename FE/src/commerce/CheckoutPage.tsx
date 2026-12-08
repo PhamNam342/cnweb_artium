@@ -4,9 +4,9 @@ import { useAuth } from '../auth/auth-context';
 import { ApiError } from '../lib/api';
 import type { BuyNowState } from './BuyBox';
 import { refreshCartCount } from './cart-store';
-import { cartApi, ordersApi } from './commerce-api';
+import { cartApi, ordersApi, promotionsApi } from './commerce-api';
 import { vnd } from './labels';
-import type { Cart, ShippingAddress } from './types';
+import type { Cart, PromotionPreview, ShippingAddress } from './types';
 
 const ADDRESS_KEY = 'artium.shippingAddress';
 
@@ -50,6 +50,10 @@ export function CheckoutPage() {
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; details: string[] } | null>(null);
+  const [code, setCode] = useState('');
+  const [promo, setPromo] = useState<PromotionPreview | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (buyNow) return;
@@ -81,7 +85,27 @@ export function CheckoutPage() {
             seller: g.seller.displayName,
           })),
       );
-  const total = lines.reduce((n, l) => n + l.lineTotal, 0);
+  const subtotal = lines.reduce((n, l) => n + l.lineTotal, 0);
+  const discount = promo?.subtotal === subtotal ? promo.discountAmount : 0;
+  const total = subtotal - discount;
+  const buyNowItems = buyNow
+    ? [{ artworkId: buyNow.artworkId, quantity: buyNow.quantity }]
+    : undefined;
+
+  async function applyCode() {
+    const c = code.trim();
+    if (!c) return;
+    setChecking(true);
+    setPromoError(null);
+    try {
+      setPromo(await promotionsApi.preview(c, buyNowItems));
+    } catch (err) {
+      setPromo(null);
+      setPromoError(err instanceof ApiError ? err.message : 'Không kiểm tra được mã');
+    } finally {
+      setChecking(false);
+    }
+  }
   const set = (k: keyof ShippingAddress) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -93,7 +117,8 @@ export function CheckoutPage() {
       const order = await ordersApi.create({
         shippingAddress: form,
         buyerNote: note.trim() || undefined,
-        items: buyNow ? [{ artworkId: buyNow.artworkId, quantity: buyNow.quantity }] : undefined,
+        items: buyNowItems,
+        promotionCode: promo && discount ? promo.code : undefined,
       });
       try {
         localStorage.setItem(ADDRESS_KEY, JSON.stringify(form));
@@ -229,7 +254,75 @@ export function CheckoutPage() {
               ))}
             </ul>
           )}
+          <div className="promo-box">
+            {promo && discount ? (
+              <p className="promo-box__applied">
+                <span>
+                  Mã <strong>{promo.code}</strong>
+                  {promo.description && <small>{promo.description}</small>}
+                </span>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => {
+                    setPromo(null);
+                    setCode('');
+                  }}
+                >
+                  Bỏ mã
+                </button>
+              </p>
+            ) : (
+              <div className="promo-box__row">
+                <label className="sr-only" htmlFor="promo-code">
+                  Mã giảm giá
+                </label>
+                <input
+                  id="promo-code"
+                  className="input"
+                  placeholder="Mã giảm giá"
+                  value={code}
+                  maxLength={32}
+                  onChange={(e) => {
+                    setCode(e.target.value.toUpperCase());
+                    setPromoError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void applyCode();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn--outline"
+                  disabled={checking || !code.trim() || lines.length === 0}
+                  onClick={() => void applyCode()}
+                >
+                  {checking ? 'Đang kiểm tra…' : 'Áp dụng'}
+                </button>
+              </div>
+            )}
+            {promoError && (
+              <p className="field__error" role="alert">
+                {promoError}
+              </p>
+            )}
+          </div>
           <dl>
+            {discount > 0 && (
+              <>
+                <div>
+                  <dt>Tạm tính</dt>
+                  <dd>{vnd(subtotal)}</dd>
+                </div>
+                <div className="summary-card__discount">
+                  <dt>Giảm giá</dt>
+                  <dd>−{vnd(discount)}</dd>
+                </div>
+              </>
+            )}
             <div className="summary-card__total">
               <dt>Tổng thanh toán</dt>
               <dd>{vnd(total)}</dd>

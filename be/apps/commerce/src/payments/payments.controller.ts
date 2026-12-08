@@ -59,6 +59,16 @@ export class PaymentsController {
     return this.payments.handleVnpayReturn(user, body.params);
   }
 
+  /** Giả lập cho hóa đơn: người trả bấm "Đã thanh toán". */
+  @Post('payments/mock/invoices/:invoiceId/pay')
+  @HttpCode(204)
+  async mockPayInvoice(
+    @CurrentUser() user: AuthUser,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+  ): Promise<void> {
+    await this.payments.mockPayInvoice(user, invoiceId);
+  }
+
   /** Giả lập: người mua bấm "Đã thanh toán" (chỉ khi chưa có khóa PayOS). */
   @Post('payments/mock/:orderId/pay')
   @HttpCode(204)

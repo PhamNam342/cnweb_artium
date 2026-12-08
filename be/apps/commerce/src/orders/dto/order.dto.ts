@@ -87,6 +87,17 @@ export class CreateOrderDto {
   @MaxLength(500, { message: 'Ghi chú tối đa 500 ký tự' })
   buyerNote?: string | null;
 
+  /** Mã giảm giá (không phân biệt hoa thường). */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim()
+      ? value.trim().toUpperCase()
+      : undefined,
+  )
+  @IsString()
+  @MaxLength(32)
+  promotionCode?: string;
+
   /** "Mua ngay" (không qua giỏ). Bỏ trống => đặt toàn bộ giỏ hàng. */
   @ApiProperty({ required: false, type: [OrderLineDto] })
   @IsOptional()

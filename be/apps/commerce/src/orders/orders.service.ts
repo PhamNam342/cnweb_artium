@@ -17,6 +17,10 @@ import { ArtworkSummary } from '../catalog/catalog-projection.entities';
 import { purchaseProblem } from '../catalog/purchasable';
 import { PaymentStatus } from '../payments/payment.entities';
 import { PaymentsService } from '../payments/payments.service';
+import {
+  PromotionQuote,
+  PromotionsService,
+} from '../promotions/promotions.service';
 import { CreateOrderDto, OrderListQueryDto } from './dto/order.dto';
 import { OrderLifecycleService } from './order-lifecycle.service';
 import {
@@ -47,6 +51,7 @@ export class OrdersService {
     private readonly lifecycle: OrderLifecycleService,
     private readonly payments: PaymentsService,
     private readonly mapper: OrderMapper,
+    private readonly promotions: PromotionsService,
     config: ConfigService,
   ) {
     this.ttlMinutes = Number(config.get('ORDER_PAYMENT_TTL_MINUTES', 15));
@@ -117,6 +122,19 @@ export class OrdersService {
         (s, l) => s + byId.get(l.artworkId)!.price! * l.quantity,
         0,
       );
+      const promo: PromotionQuote | null = dto.promotionCode
+        ? await this.promotions.quote(
+            m,
+            dto.promotionCode,
+            user.id,
+            lines.map((l) => {
+              const a = byId.get(l.artworkId)!;
+              return { sellerId: a.sellerId, lineTotal: a.price! * l.quantity };
+            }),
+            true,
+          )
+        : null;
+      const discount = promo?.discount ?? 0;
 
       const order = await m.save(
         m.create(Order, {
@@ -124,9 +142,10 @@ export class OrdersService {
           buyerId: user.id,
           status: OrderStatus.PendingPayment,
           subtotalAmount: subtotal,
-          discountAmount: 0,
+          discountAmount: discount,
           shippingAmount: 0,
-          totalAmount: subtotal,
+          totalAmount: subtotal - discount,
+          promotionCode: promo?.promotion.code ?? null,
           shippingAddress: {
             fullName: dto.shippingAddress.fullName,
             phone: dto.shippingAddress.phone,
@@ -146,7 +165,7 @@ export class OrdersService {
           (s, g) => s + g.artwork.price! * g.quantity,
           0,
         );
-        const fee = Math.round((sub * this.feePercent) / 100);
+        const { fee, net } = this.split(sub, sellerId, promo);
         const so = await m.save(
           m.create(SellerOrder, {
             orderId: order.id,
@@ -155,7 +174,7 @@ export class OrdersService {
             subtotalAmount: sub,
             shippingAmount: 0,
             platformFeeAmount: fee,
-            sellerNetAmount: sub - fee,
+            sellerNetAmount: net,
           }),
         );
         await m.insert(
@@ -180,6 +199,7 @@ export class OrdersService {
           })),
         );
       }
+      if (promo) await this.promotions.redeem(m, promo, order.id, user.id);
       if (fromCart)
         await this.cart.removeArtworks(
           m,
@@ -200,10 +220,32 @@ export class OrdersService {
         type: CommerceEvents.OrderCreated,
         payload,
       });
-      this.logger.log(`Tạo đơn ${order.orderNumber} (${subtotal} đ)`);
+      this.logger.log(
+        `Tạo đơn ${order.orderNumber} (${order.totalAmount} đ${promo ? `, mã ${promo.promotion.code}` : ''})`,
+      );
       return order.id;
     });
     return this.get(user, orderId);
+  }
+
+  /**
+   * Phí sàn và tiền nghệ sĩ nhận của một phần đơn.
+   * Mã của nghệ sĩ: nghệ sĩ chịu phần giảm (phí tính trên tiền sau giảm).
+   * Mã của sàn: sàn chịu (trừ vào phí sàn, có thể âm = sàn bù thêm), nghệ sĩ nhận đủ.
+   */
+  private split(
+    sub: number,
+    sellerId: string,
+    promo: PromotionQuote | null,
+  ): { fee: number; net: number } {
+    const share = promo?.bySeller.get(sellerId) ?? 0;
+    if (promo?.promotion.sellerId) {
+      const base = sub - share;
+      const fee = Math.round((base * this.feePercent) / 100);
+      return { fee, net: base - fee };
+    }
+    const fee = Math.round((sub * this.feePercent) / 100);
+    return { fee: fee - share, net: sub - fee };
   }
 
   async list(

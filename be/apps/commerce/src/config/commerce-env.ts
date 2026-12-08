@@ -19,8 +19,24 @@ export const commerceEnvSchema: Joi.PartialSchemaMap = {
   PAYMENT_PROVIDER: Joi.string()
     .valid('auto', 'payos', 'vnpay', 'mock')
     .default('auto'),
-  /** Cho phép thanh toán giả lập khi chưa có khóa cổng thanh toán. Production nên đặt false. */
-  PAYMENT_MOCK_ENABLED: Joi.string().valid('true', 'false').default('true'),
+  /**
+   * Cho phép thanh toán giả lập (nút "Đã thanh toán", không có tiền thật). Mặc định TẮT;
+   * chỉ bật khi dev. NODE_ENV=production thì bắt buộc false (bật => service không khởi động).
+   */
+  PAYMENT_MOCK_ENABLED: Joi.string()
+    .valid('true', 'false')
+    .default('false')
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.invalid('true').messages({
+        'any.only':
+          'PAYMENT_MOCK_ENABLED=true bị cấm khi NODE_ENV=production (thanh toán giả lập)',
+      }),
+    }),
+  /** Số ngày sau khi giao hàng thành công mới được rút tiền (phòng khi phải hoàn tiền). */
+  PAYOUT_HOLD_DAYS: Joi.number().integer().min(0).max(60).default(3),
+  /** Số tiền tối thiểu (VND) cho một lần yêu cầu rút. */
+  PAYOUT_MIN_AMOUNT: Joi.number().integer().min(0).default(50000),
   /** Thời gian giữ hàng / hạn thanh toán (phút). */
   ORDER_PAYMENT_TTL_MINUTES: Joi.number()
     .integer()

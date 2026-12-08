@@ -72,6 +72,8 @@ const order = (over: Partial<Order> = {}): Order => ({
   stage: 'reserving',
   subtotalAmount: 2_000_000,
   discountAmount: 0,
+  promotionCode: null,
+  refund: null,
   shippingAmount: 0,
   totalAmount: 2_000_000,
   shippingAddress: {

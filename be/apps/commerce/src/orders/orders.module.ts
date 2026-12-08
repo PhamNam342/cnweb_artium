@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PromotionsModule } from '../promotions/promotions.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CartModule } from '../cart/cart.module';
 import { CatalogProjectionModule } from '../catalog/catalog.module';
@@ -28,6 +29,7 @@ import { ReservationResultsConsumer } from './reservation-results.consumer';
     ]),
     CatalogProjectionModule,
     CartModule,
+    PromotionsModule,
   ],
   controllers: [OrdersController, PaymentsController, SellerOrdersController],
   providers: [
@@ -42,6 +44,8 @@ import { ReservationResultsConsumer } from './reservation-results.consumer';
   ],
   exports: [
     OrdersService,
+    OrderMapper,
+    OrderLifecycleService,
     PaymentsService,
     SellerOrdersService,
     ReservationResultsConsumer,

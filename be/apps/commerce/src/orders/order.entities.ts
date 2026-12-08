@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -42,6 +43,7 @@ export interface ShippingAddress {
 @Unique('uq_orders_order_number', ['orderNumber'])
 @Index('idx_orders_buyer_created', ['buyerId', 'createdAt'])
 @Index('idx_orders_status_expires', ['status', 'paymentExpiresAt'])
+@Check('chk_orders_amounts', `"subtotal_amount" >= 0 AND "total_amount" >= 0`)
 export class Order {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
