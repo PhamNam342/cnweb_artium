@@ -76,12 +76,40 @@ describe('NotificationsService', () => {
   });
 
   it('markRead ném 404 khi không tìm thấy thông báo thuộc user', async () => {
-    const query = jest.fn().mockResolvedValue([]);
-    const svc = new NotificationsService({ query } as unknown as DataSource);
+    const query = jest.fn().mockResolvedValue(undefined);
+    const findOne = jest.fn().mockResolvedValue(null);
+    const ds = {
+      query,
+      getRepository: jest.fn().mockReturnValue({ findOne }),
+    } as unknown as DataSource;
+    const svc = new NotificationsService(ds);
 
     await expect(svc.markRead(user, 'n-missing')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+    expect(findOne).toHaveBeenCalledWith({
+      where: { id: 'n-missing', userId: user.id },
+      select: { id: true, readAt: true },
+    });
+  });
+
+  it('markRead trả thông báo đã đọc và unreadCount mới', async () => {
+    const readAt = new Date('2026-12-08T00:00:00.000Z');
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce([{ count: 0 }]);
+    const findOne = jest.fn().mockResolvedValue({ id: 'n-1', readAt });
+    const svc = new NotificationsService({
+      query,
+      getRepository: jest.fn().mockReturnValue({ findOne }),
+    } as unknown as DataSource);
+
+    await expect(svc.markRead(user, 'n-1')).resolves.toEqual({
+      id: 'n-1',
+      readAt: readAt.toISOString(),
+      unreadCount: 0,
+    });
   });
 
   it('markAllRead trả updatedCount và unreadCount = 0', async () => {
