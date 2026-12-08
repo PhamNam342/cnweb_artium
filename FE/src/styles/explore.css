@@ -865,6 +865,11 @@
   color: var(--c-dark);
   max-width: 520px;
 }
+.artist__substats {
+  font-size: var(--fs-14);
+  font-weight: 500;
+  color: rgba(25, 20, 20, 0.65);
+}
 .artist__right {
   display: flex;
   flex-direction: column;
@@ -899,9 +904,27 @@
   font-size: var(--fs-14);
   color: rgba(25, 20, 20, 0.5);
 }
+.artist__stat-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.artist__stat-btn:hover {
+  text-decoration: underline;
+}
 .artist__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.artist__follow-btn {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 40px;
+  font-size: var(--fs-14);
 }
 .artist__btn {
   display: inline-flex;

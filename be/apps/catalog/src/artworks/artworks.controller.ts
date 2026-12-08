@@ -17,6 +17,8 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ArtworkResponse } from './artwork.mapper';
 import { ArtworksService } from './artworks.service';
 import {
+  ArtworkStatsQueryDto,
+  ArtworkStatsResponse,
   InventoryQueryDto,
   PublicArtworkQueryDto,
 } from './dto/artwork-query.dto';
@@ -41,6 +43,12 @@ export class ArtworksController {
   @Get()
   list(@Query() q: PublicArtworkQueryDto): Promise<Page<ArtworkResponse>> {
     return this.artworks.listPublic(q);
+  }
+
+  @Public()
+  @Get('stats')
+  stats(@Query() q: ArtworkStatsQueryDto): Promise<ArtworkStatsResponse> {
+    return this.artworks.publicStats(q.sellerSlug);
   }
 
   // ── Kho của seller (khai báo trước :id để "mine" không bị hiểu là id) ──
