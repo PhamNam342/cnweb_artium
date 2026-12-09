@@ -8,7 +8,9 @@ import { conversationsApi } from '../social/conversations/conversations-api';
 import { ArtistPage } from './ArtistPage';
 import { sellersApi } from './sellers-api';
 
-vi.mock('../artworks/artworks-api', () => ({ publicApi: { list: vi.fn() } }));
+vi.mock('../artworks/artworks-api', () => ({
+  publicApi: { list: vi.fn(), stats: vi.fn() },
+}));
 vi.mock('../social/conversations/conversations-api', () => ({
   conversationsApi: { open: vi.fn() },
 }));
@@ -66,6 +68,12 @@ describe('ArtistPage contact button', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
     });
     artworks.list.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 50, totalPages: 0 });
+    artworks.stats.mockResolvedValue({
+      artworkCount: 0,
+      soldCount: 0,
+      likeCount: 0,
+      commentCount: 0,
+    });
   });
 
   it('mở cuộc trò chuyện với nghệ sĩ rồi chuyển tới trang chat', async () => {
