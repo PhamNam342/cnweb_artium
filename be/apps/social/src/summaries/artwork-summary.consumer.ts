@@ -59,12 +59,13 @@ export class ArtworkSummaryConsumer implements OnApplicationBootstrap {
       CONSUMER,
       async (m) => {
         await m.query(
-          `INSERT INTO artwork_summaries (artwork_id, seller_id, title, cover_image_url, is_public, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6)
+          `INSERT INTO artwork_summaries (artwork_id, seller_id, title, cover_image_url, price, is_public, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
            ON CONFLICT (artwork_id) DO UPDATE SET
              seller_id = EXCLUDED.seller_id,
              title = EXCLUDED.title,
              cover_image_url = EXCLUDED.cover_image_url,
+             price = EXCLUDED.price,
              is_public = EXCLUDED.is_public,
              updated_at = EXCLUDED.updated_at
            WHERE artwork_summaries.updated_at <= EXCLUDED.updated_at`,
@@ -73,6 +74,7 @@ export class ArtworkSummaryConsumer implements OnApplicationBootstrap {
             p.sellerId,
             p.title,
             p.coverImageUrl,
+            p.price,
             isPublic,
             envelope.occurredAt,
           ],

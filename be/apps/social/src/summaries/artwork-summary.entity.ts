@@ -17,6 +17,9 @@ export class ArtworkSummary {
   @Column({ type: 'varchar', length: 100 })
   title!: string;
 
+  @Column({ type: 'bigint', nullable: true })
+  price!: number | null;
+
   @Column({
     name: 'cover_image_url',
     type: 'varchar',

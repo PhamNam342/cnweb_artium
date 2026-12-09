@@ -12,6 +12,7 @@ import { ArtistPage } from './discover/ArtistPage';
 import { ArtworkEditorPage } from './artworks/ArtworkEditorPage';
 import { InventoryPage } from './artworks/InventoryPage';
 import { MomentsPage } from './social/moments/MomentsPage';
+import { MessagesPage } from './social/conversations/MessagesPage';
 import { EventDetailPage } from './events/EventDetailPage';
 import { EventsPage } from './events/EventsPage';
 import { EventGuestsPage } from './events/EventGuestsPage';
@@ -40,6 +41,12 @@ function EditArtworkRoute() {
 const signedIn = (page: ReactNode) => (
   <RequireAuth>
     <AppLayout>{page}</AppLayout>
+  </RequireAuth>
+);
+
+const wideSignedIn = (page: ReactNode) => (
+  <RequireAuth>
+    <AppLayout wide>{page}</AppLayout>
   </RequireAuth>
 );
 
@@ -124,6 +131,8 @@ export default function App() {
       />
       <Route path="/profile" element={signedIn(<ProfilePage />)} />
       <Route path="/moments" element={signedIn(<MomentsPage />)} />
+      <Route path="/messages" element={wideSignedIn(<MessagesPage />)} />
+      <Route path="/messages/:id" element={wideSignedIn(<MessagesPage />)} />
       <Route path="/events" element={signedIn(<EventsPage />)} />
       <Route path="/events/:id" element={signedIn(<EventRoute />)} />
       <Route path="/events/:id/guests" element={signedIn(<EventGuestsPage />)} />

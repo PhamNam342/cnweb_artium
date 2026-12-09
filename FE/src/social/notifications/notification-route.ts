@@ -17,6 +17,10 @@ function str(value: unknown): string | null {
  * - sự kiện -> `/events/:id`; có người đăng ký (gửi người tổ chức) -> `/events/:id/guests`
  */
 export function resolveNotificationPath(n: NotificationItem): string {
+  if (n.type === 'social.message.received') {
+    const conversationId = str(n.data.conversationId);
+    return conversationId ? `/messages/${conversationId}` : '/messages';
+  }
   const eventId = str(n.data.eventId) ?? (n.targetType === 'event' ? n.targetId : null);
   if (eventId) {
     return n.type === 'organizer.event.registered'

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { publicApi } from '../artworks/artworks-api';
 import type { ArtworkStats } from '../artworks/types';
 import { useAuth } from '../auth/auth-context';
@@ -7,6 +7,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ArtistEvents } from '../events/ArtistEvents';
 import { ApiError } from '../lib/api';
+import { conversationsApi } from '../social/conversations/conversations-api';
 import { FollowButton } from '../social/follows/FollowButton';
 import { FollowStats } from '../social/follows/FollowStats';
 import type { FollowStats as FollowStatsData } from '../social/follows/types';
@@ -28,6 +29,7 @@ const SOCIAL_LABEL = {
 export function ArtistPage() {
   const { slug = '' } = useParams();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('tab');
   const tab = tabParam === 'about' || tabParam === 'events' ? tabParam : 'artworks';
@@ -36,6 +38,8 @@ export function ArtistPage() {
   const [followStats, setFollowStats] = useState<FollowStatsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   const [prevSlug, setPrevSlug] = useState(slug);
   if (prevSlug !== slug) {
@@ -105,6 +109,24 @@ export function ArtistPage() {
     }
   }
 
+  async function messageArtist() {
+    if (!p || openingChat) return;
+    if (!user) {
+      navigate('/login', { state: { from: `/artists/${p.slug}` } });
+      return;
+    }
+    setOpeningChat(true);
+    setChatError(null);
+    try {
+      const conversation = await conversationsApi.open(p.userId);
+      navigate(`/messages/${conversation.id}`);
+    } catch (e: unknown) {
+      setChatError(e instanceof ApiError ? e.message : 'Không mở được hội thoại');
+    } finally {
+      setOpeningChat(false);
+    }
+  }
+
   return (
     <div className="artist">
       <section className="artist__top">
@@ -155,23 +177,39 @@ export function ArtistPage() {
                 <Icon name="edit" size={18} /> Sửa hồ sơ
               </Link>
             ) : (
-              <FollowButton
-                userId={p.userId}
-                initialFollowing={followStats?.isFollowing ?? false}
-                className="artist__follow-btn"
-                onChange={(following, followerCount) =>
-                  setFollowStats((prev) => ({
-                    followerCount,
-                    followingCount: prev?.followingCount ?? 0,
-                    isFollowing: following,
-                  }))
-                }
-              />
+              <>
+                <FollowButton
+                  userId={p.userId}
+                  initialFollowing={followStats?.isFollowing ?? false}
+                  className="artist__follow-btn"
+                  onChange={(following, followerCount) =>
+                    setFollowStats((prev) => ({
+                      followerCount,
+                      followingCount: prev?.followingCount ?? 0,
+                      isFollowing: following,
+                    }))
+                  }
+                />
+                <button
+                  type="button"
+                  className="artist__btn"
+                  onClick={() => void messageArtist()}
+                  disabled={openingChat}
+                >
+                  <Icon name="messages" size={18} />
+                  {openingChat ? 'Đang mở…' : 'Nhắn tin'}
+                </button>
+              </>
             )}
             <button type="button" className="artist__btn" onClick={() => void share()}>
               <Icon name="share" size={18} /> {copied ? 'Đã sao chép link' : 'Chia sẻ hồ sơ'}
             </button>
           </div>
+          {chatError && (
+            <p className="artist__message-error" role="alert">
+              {chatError}
+            </p>
+          )}
         </div>
       </section>
 

@@ -18,6 +18,7 @@ export const NotificationTypes = {
   BuyerOrderDelivered: 'buyer.order.delivered',
   SellerOrderDelivered: 'seller.order.delivered',
   SellerOrderCompleted: 'seller.order.completed',
+  MessageReceived: 'social.message.received',
   OrderCompleted: 'order.completed',
   OrderCancelled: 'order.cancelled',
   OrderRefunded: 'order.refunded',
@@ -35,6 +36,17 @@ export type NotificationType =
 
 @Entity('notifications')
 @Index('idx_notifications_user_created', ['userId', 'createdAt'])
+@Index('idx_notifications_user_unread', ['userId'], {
+  where: '"read_at" IS NULL',
+})
+@Index(
+  'uq_notifications_dedup',
+  ['userId', 'type', 'actorId', 'targetType', 'targetId'],
+  {
+    unique: true,
+    where: `"type" IN ('social.reaction.created', 'social.followed')`,
+  },
+)
 export class Notification {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

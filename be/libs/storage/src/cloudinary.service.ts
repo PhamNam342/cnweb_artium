@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -20,8 +21,23 @@ export const ALLOWED_IMAGE_FORMATS = [
 /** Định dạng video cho phép (moments). */
 export const ALLOWED_VIDEO_FORMATS = ['mp4', 'mov', 'webm'];
 
-/** Loại tài nguyên Cloudinary: ảnh và video dùng endpoint, URL và API xóa khác nhau. */
-export type MediaResourceType = 'image' | 'video';
+/** Định dạng tệp được phép gửi trong tin nhắn; chỉ file tài liệu phổ biến, không nhận executable. */
+export const ALLOWED_RAW_FORMATS = [
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'csv',
+  'txt',
+  'rtf',
+  'zip',
+];
+
+/** Loại tài nguyên Cloudinary: ảnh, video hoặc file raw có endpoint và URL riêng. */
+export type MediaResourceType = 'image' | 'video' | 'raw';
 
 /** Thông tin thật của file đã upload, đọc từ Admin API (không tin số liệu trình duyệt gửi lên). */
 export interface MediaResourceInfo {
@@ -123,14 +139,26 @@ export class CloudinaryService {
     folder: string,
     count: number,
     resourceType: MediaResourceType = 'image',
+    rawExtension?: string,
   ): UploadTicket {
     this.assertConfigured();
+    const extension = rawExtension?.toLowerCase().replace(/^\./, '');
+    if (
+      resourceType === 'raw' &&
+      !ALLOWED_RAW_FORMATS.includes(extension ?? '')
+    ) {
+      throw new BadRequestException('Định dạng tệp không được hỗ trợ');
+    }
     const timestamp = Math.floor(Date.now() / 1000);
     const allowedFormats = (
-      resourceType === 'video' ? ALLOWED_VIDEO_FORMATS : ALLOWED_IMAGE_FORMATS
+      resourceType === 'video'
+        ? ALLOWED_VIDEO_FORMATS
+        : resourceType === 'raw'
+          ? ALLOWED_RAW_FORMATS
+          : ALLOWED_IMAGE_FORMATS
     ).join(',');
     const items = Array.from({ length: count }, () => {
-      const publicId = `${folder}/${randomUUID()}`;
+      const publicId = `${folder}/${randomUUID()}${resourceType === 'raw' ? `.${extension}` : ''}`;
       const signature = cloudinary.utils.api_sign_request(
         { public_id: publicId, timestamp, allowed_formats: allowedFormats },
         this.apiSecret,
@@ -179,6 +207,10 @@ export class CloudinaryService {
     return `https://res.cloudinary.com/${this.cloudName}/video/upload/q_auto/v${version}/${publicId}.mp4`;
   }
 
+  rawUrl(publicId: string, version: number): string {
+    return `https://res.cloudinary.com/${this.cloudName}/raw/upload/v${version}/${publicId}`;
+  }
+
   /** Ảnh đại diện của video: khung hình đầu tiên, rộng tối đa 720px. */
   videoThumbnailUrl(publicId: string, version: number): string {
     return `https://res.cloudinary.com/${this.cloudName}/video/upload/so_0,c_limit,w_720,q_auto,f_jpg/v${version}/${publicId}.jpg`;
@@ -201,7 +233,7 @@ export class CloudinaryService {
       })) as {
         public_id: string;
         version: number;
-        format: string;
+        format?: string;
         bytes: number;
         width?: number;
         height?: number;
@@ -212,7 +244,7 @@ export class CloudinaryService {
       return {
         publicId: r.public_id,
         version: r.version,
-        format: r.format,
+        format: typeof r.format === 'string' ? r.format : '',
         bytes: r.bytes,
         width: r.width ?? null,
         height: r.height ?? null,

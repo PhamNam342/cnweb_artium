@@ -428,6 +428,25 @@ Theo dõi hoặc bỏ theo dõi người dùng (nghệ sĩ và nhà sưu tầm).
 - `FollowsService` export `followeeIds(me)` và `followeeIdsSubquery(qb, meParam)` cho feed moment (#05).
 - Seed (`npm run seed`) tạo sẵn: `buyer@artium.vn` theo dõi `lan.nguyen` và `minh.tran`; hai nghệ sĩ theo dõi lẫn nhau.
 
+## Social: tin nhắn (`/api/conversations`)
+
+Chat trực tiếp giữa hai người dùng; mỗi cặp chỉ có một hội thoại nhờ `direct_key` duy nhất. Tin nhắn văn bản hỗ trợ trả lời, sửa trong 15 phút và thu hồi mềm. Tác phẩm công khai có thể được chia sẻ trực tiếp trong cuộc trò chuyện. Thành viên ngoài cuộc hội thoại luôn nhận 404.
+
+| Method | Đường dẫn | Quyền | Ghi chú |
+| --- | --- | --- | --- |
+| GET | `/api/conversations?cursor` | Đăng nhập | Danh sách hội thoại, có tin cuối, số chưa đọc và thời điểm tắt tiếng |
+| POST | `/api/conversations` | Đăng nhập | `{userId}` mở hoặc tạo chat trực tiếp; tạo mới 201, đã có 200 |
+| GET | `/api/conversations/unread-count` | Đăng nhập | `{count}` số hội thoại có tin chưa đọc |
+| GET | `/api/conversations/:id` | Thành viên | Chi tiết hội thoại |
+| GET | `/api/conversations/:id/messages?before&after&limit` | Thành viên | Phân trang cũ hoặc lấy tin mới hơn để polling |
+| POST | `/api/conversations/:id/messages` | Thành viên | `{type: 'text', content, replyToId?}` hoặc `{type: 'artwork_share', artworkId}`; tối đa 20 tin / 10 giây / người |
+| PATCH | `/api/conversations/:id/messages/:messageId` | Tác giả | `{content}` sửa tin văn bản trong 15 phút |
+| DELETE | `/api/conversations/:id/messages/:messageId` | Tác giả | Thu hồi mềm tin nhắn |
+| POST | `/api/conversations/:id/read` | Thành viên | `{messageId}` đánh dấu đã đọc; mốc đọc không lùi |
+| PATCH | `/api/conversations/:id/mute` | Thành viên | `{until: ISO timestamp \| null}` tắt tiếng hoặc bật lại |
+
+FE đặt ở `/messages` và `/messages/:id`; trang nghệ sĩ có nút **Nhắn tin**, trang tác phẩm có nút **Hỏi về tác phẩm**. Danh sách và badge cập nhật mỗi 15 giây, cuộc trò chuyện đang mở mỗi 4 giây; polling dừng khi tab bị ẩn. Migration social: `1764900000000-Conversations`.
+
 ## API Social: thông báo (`/api/notifications`)
 
 Thông báo in-app khi có tương tác xã hội (tạo cùng transaction với like/bình luận/trả lời/theo dõi) và đơn hàng (nghe `commerce.order.paid` và `commerce.seller_order.shipped` qua RabbitMQ + inbox). Swagger: `http://localhost:3004/docs`.
