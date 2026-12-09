@@ -16,6 +16,10 @@ function str(value: unknown): string | null {
  * - moment -> `/moments`
  */
 export function resolveNotificationPath(n: NotificationItem): string {
+  if (n.type === 'social.message.received') {
+    const conversationId = str(n.data.conversationId);
+    return conversationId ? `/messages/${conversationId}` : '/messages';
+  }
   if (n.type === 'order.paid') {
     return '/studio/orders';
   }

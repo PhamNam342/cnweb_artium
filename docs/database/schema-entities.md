@@ -1013,6 +1013,7 @@ PROJECTION từ catalog (catalog.artwork.*): chủ tác phẩm + có đang công
 | `seller_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
 | `title` | `varchar(100)` | NOT NULL |  |
 | `cover_image_url` | `varchar(1024)` | NULL |  |
+| `price` | `bigint` | NULL | Giá hiện tại từ snapshot tác phẩm, để chia sẻ tác phẩm trong chat |
 | `is_public` | `boolean` | NOT NULL | status published \| sold_out |
 | `updated_at` | `timestamptz` | NOT NULL |  |
 

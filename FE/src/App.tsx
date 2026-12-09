@@ -12,6 +12,7 @@ import { ArtistPage } from './discover/ArtistPage';
 import { ArtworkEditorPage } from './artworks/ArtworkEditorPage';
 import { InventoryPage } from './artworks/InventoryPage';
 import { MomentsPage } from './social/moments/MomentsPage';
+import { MessagesPage } from './social/conversations/MessagesPage';
 import { CartPage } from './commerce/CartPage';
 import { CheckoutPage } from './commerce/CheckoutPage';
 import { MockInvoicePaymentPage, MockPaymentPage } from './commerce/MockPaymentPage';
@@ -37,6 +38,12 @@ function EditArtworkRoute() {
 const signedIn = (page: ReactNode) => (
   <RequireAuth>
     <AppLayout>{page}</AppLayout>
+  </RequireAuth>
+);
+
+const wideSignedIn = (page: ReactNode) => (
+  <RequireAuth>
+    <AppLayout wide>{page}</AppLayout>
   </RequireAuth>
 );
 
@@ -110,6 +117,8 @@ export default function App() {
       />
       <Route path="/profile" element={signedIn(<ProfilePage />)} />
       <Route path="/moments" element={signedIn(<MomentsPage />)} />
+      <Route path="/messages" element={wideSignedIn(<MessagesPage />)} />
+      <Route path="/messages/:id" element={wideSignedIn(<MessagesPage />)} />
       <Route path="/cart" element={signedIn(<CartPage />)} />
       <Route path="/checkout" element={signedIn(<CheckoutPage />)} />
       <Route path="/orders" element={signedIn(<OrdersPage />)} />

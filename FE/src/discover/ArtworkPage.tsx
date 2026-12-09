@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
 import { CommentsDialog } from '../social/comments/CommentsDialog';
 import { FollowButton } from '../social/follows/FollowButton';
+import { conversationsApi } from '../social/conversations/conversations-api';
 import { compactCount } from '../social/reactions/count';
 import { LikeButton } from '../social/reactions/LikeButton';
 import { followsApi, reactionsApi, type ReactionState } from '../social/social-api';
@@ -30,6 +31,8 @@ export function ArtworkPage() {
   const [reaction, setReaction] = useState<ReactionState | null>(null);
   const [comments, setComments] = useState(false);
   const [followingArtist, setFollowingArtist] = useState(false);
+  const [openingInquiry, setOpeningInquiry] = useState(false);
+  const [inquiryError, setInquiryError] = useState<string | null>(null);
 
   const sellerId = a?.sellerId;
   useEffect(() => {
@@ -94,6 +97,28 @@ export function ArtworkPage() {
   const isOwner = user?.id === a.sellerId;
   const sold = a.status === 'sold_out' || a.listingType === 'sold';
   const isPublic = a.status === 'published' || a.status === 'sold_out';
+
+  async function askAboutArtwork() {
+    if (!user || !a.seller) {
+      navigate('/login', { state: { from: `/artworks/${a.id}` } });
+      return;
+    }
+    if (openingInquiry) return;
+    setOpeningInquiry(true);
+    setInquiryError(null);
+    try {
+      const conversation = await conversationsApi.open(a.sellerId);
+      await conversationsApi.send(conversation.id, {
+        type: 'artwork_share',
+        artworkId: a.id,
+      });
+      navigate(`/messages/${conversation.id}`);
+    } catch (e: unknown) {
+      setInquiryError(e instanceof ApiError ? e.message : 'Không gửi được câu hỏi về tác phẩm');
+    } finally {
+      setOpeningInquiry(false);
+    }
+  }
   const status = sold
     ? { tone: 'muted', label: 'Đã bán' }
     : a.listingType === 'for_sale'
@@ -230,6 +255,22 @@ export function ArtworkPage() {
                 Hỏi giá nghệ sĩ
               </button>
             ) : null}
+            {!isOwner && a.seller && (
+              <button
+                type="button"
+                className="btn btn--outline btn--block artwork-inquiry"
+                onClick={() => void askAboutArtwork()}
+                disabled={openingInquiry}
+              >
+                <Icon name="messages" size={17} />
+                {openingInquiry ? 'Đang mở hội thoại…' : 'Hỏi về tác phẩm'}
+              </button>
+            )}
+            {inquiryError && (
+              <p className="artwork-inquiry__error" role="alert">
+                {inquiryError}
+              </p>
+            )}
           </div>
 
           {isPublic && (

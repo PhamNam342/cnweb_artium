@@ -36,6 +36,10 @@ const PATHS = {
   shield: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9z',
   sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
+  messages: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
+  image: 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
+  attachment:
+    'm21.4 11.1-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.5 3.5 0 0 1 4.9 4.9l-9.2 9.2a1.5 1.5 0 0 1-2.1-2.1l8.5-8.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

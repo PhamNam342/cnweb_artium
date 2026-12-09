@@ -198,6 +198,15 @@ export class CommerceNotificationsConsumer implements OnApplicationBootstrap {
     m: EntityManager,
     p: OrderPaidPayload,
   ): Promise<void> {
+    for (const item of p.items) {
+      await m.query(
+        `INSERT INTO conversation_purchase_summaries
+           (order_id, artwork_id, buyer_id, seller_id, purchased_at)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (order_id, artwork_id) DO NOTHING`,
+        [p.orderId, item.artworkId, p.buyerId, item.sellerId, p.paidAt],
+      );
+    }
     await this.notifications.create(m, {
       userId: p.buyerId,
       type: NotificationTypes.BuyerOrderConfirmed,

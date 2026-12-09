@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { publicApi } from '../artworks/artworks-api';
 import { useAuth } from '../auth/auth-context';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
+import { conversationsApi } from '../social/conversations/conversations-api';
 import { ArtworkFeed } from './ArtworkFeed';
 import { PROFILE_TYPE_LABEL, sellersApi, type SellerProfile } from './sellers-api';
 
@@ -29,12 +30,15 @@ const SOCIAL_LABEL = {
 export function ArtistPage() {
   const { slug = '' } = useParams();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'about' ? 'about' : 'artworks';
   const [p, setP] = useState<SellerProfile | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -101,6 +105,24 @@ export function ArtistPage() {
     }
   }
 
+  async function messageArtist() {
+    if (!p || openingChat) return;
+    if (!user) {
+      navigate('/login', { state: { from: `/artists/${p.slug}` } });
+      return;
+    }
+    setOpeningChat(true);
+    setChatError(null);
+    try {
+      const conversation = await conversationsApi.open(p.userId);
+      navigate(`/messages/${conversation.id}`);
+    } catch (e: unknown) {
+      setChatError(e instanceof ApiError ? e.message : 'Không mở được hội thoại');
+    } finally {
+      setOpeningChat(false);
+    }
+  }
+
   return (
     <div className="artist">
       <section className="artist__top">
@@ -143,6 +165,17 @@ export function ArtistPage() {
             </div>
           </dl>
           <div className="artist__actions">
+            {!isOwner && (
+              <button
+                type="button"
+                className="artist__btn"
+                onClick={() => void messageArtist()}
+                disabled={openingChat}
+              >
+                <Icon name="messages" size={18} />
+                {openingChat ? 'Đang mở…' : 'Nhắn tin'}
+              </button>
+            )}
             {isOwner && (
               <Link to="/profile" className="artist__btn">
                 <Icon name="edit" size={18} /> Sửa hồ sơ
@@ -152,6 +185,11 @@ export function ArtistPage() {
               <Icon name="share" size={18} /> {copied ? 'Đã sao chép link' : 'Chia sẻ hồ sơ'}
             </button>
           </div>
+          {chatError && (
+            <p className="artist__message-error" role="alert">
+              {chatError}
+            </p>
+          )}
         </div>
       </section>
 
