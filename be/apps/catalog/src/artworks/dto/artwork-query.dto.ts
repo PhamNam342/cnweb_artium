@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -129,4 +130,20 @@ export class PublicArtworkQueryDto extends BaseArtworkQuery {
   @IsOptional()
   @IsIn(Object.keys(SIZE_BUCKETS))
   size?: SizeBucket;
+}
+
+/** Query thống kê công khai của một nghệ sĩ theo slug. */
+export class ArtworkStatsQueryDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  sellerSlug!: string;
+}
+
+export interface ArtworkStatsResponse {
+  artworkCount: number;
+  soldCount: number;
+  likeCount: number;
+  commentCount: number;
 }

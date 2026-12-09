@@ -2,6 +2,7 @@ import { api } from '../lib/api';
 import type {
   Artwork,
   ArtworkInput,
+  ArtworkStats,
   ArtworkStatus,
   Folder,
   ImageInput,
@@ -61,6 +62,8 @@ export const publicApi = {
       },
     }),
   get: (id: string) => api<PublicArtwork>(`/artworks/${id}`),
+  stats: (sellerSlug: string, signal?: AbortSignal) =>
+    api<ArtworkStats>('/artworks/stats', { signal, query: { sellerSlug } }),
   systemTags: () => api<Tag[]>('/tags', { query: { scope: 'system' } }),
 };
 

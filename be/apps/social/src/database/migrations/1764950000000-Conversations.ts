@@ -1,8 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** Chat 1-1; giữ đủ enum và cột cho các loại hội thoại/tin nhắn tương lai. */
-export class Conversations1764900000000 implements MigrationInterface {
-  name = 'Conversations1764900000000';
+export class Conversations1764950000000 implements MigrationInterface {
+  name = 'Conversations1764950000000';
 
   async up(qr: QueryRunner): Promise<void> {
     await qr.query(

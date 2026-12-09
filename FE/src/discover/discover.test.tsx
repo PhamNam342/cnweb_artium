@@ -11,17 +11,30 @@ import { artworkQuery } from './filters';
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  artworkStats: vi.fn(),
   tags: vi.fn(),
   sellers: vi.fn(),
   seller: vi.fn(),
   status: vi.fn(),
+  followStats: vi.fn(),
+  follow: vi.fn(),
+  unfollow: vi.fn(),
+  followers: vi.fn(),
+  following: vi.fn(),
 }));
 
 vi.mock('../artworks/artworks-api', () => ({
-  publicApi: { list: mocks.list, systemTags: mocks.tags },
+  publicApi: { list: mocks.list, stats: mocks.artworkStats, systemTags: mocks.tags },
 }));
 vi.mock('../social/social-api', () => ({
   reactionsApi: { status: mocks.status, like: vi.fn(), unlike: vi.fn() },
+  followsApi: {
+    stats: mocks.followStats,
+    follow: mocks.follow,
+    unfollow: mocks.unfollow,
+    followers: mocks.followers,
+    following: mocks.following,
+  },
 }));
 vi.mock('./sellers-api', async (orig) => ({
   ...(await orig<typeof import('./sellers-api')>()),
@@ -244,6 +257,17 @@ describe('ArtistPage', () => {
 
   function renderArtist(userId = 'u1') {
     mocks.list.mockResolvedValue(page([art('a1', { likeCount: 3 }), art('a2', { likeCount: 2 })]));
+    mocks.artworkStats.mockResolvedValue({
+      artworkCount: 62,
+      soldCount: 14,
+      likeCount: 320,
+      commentCount: 45,
+    });
+    mocks.followStats.mockResolvedValue({
+      followerCount: 12,
+      followingCount: 3,
+      isFollowing: false,
+    });
     mocks.status.mockResolvedValue({});
     return render(
       <AuthContext.Provider value={{ user: { id: userId } as User } as unknown as AuthContextValue}>
@@ -256,8 +280,10 @@ describe('ArtistPage', () => {
     );
   }
 
-  it('hiển thị hồ sơ, số liệu và tác phẩm của nghệ sĩ', async () => {
+  it('hiển thị hồ sơ, số liệu từ API stats + FollowStats và cập nhật ngay khi theo dõi', async () => {
+    const user = userEvent.setup();
     mocks.seller.mockResolvedValue(profile);
+    mocks.follow.mockResolvedValue({ following: true, followerCount: 13 });
     renderArtist();
     expect(await screen.findByRole('heading', { name: /Nguyễn Thị Lan/ })).toBeInTheDocument();
     expect(screen.getByText('@lan')).toBeInTheDocument();
@@ -265,22 +291,37 @@ describe('ArtistPage', () => {
       within(screen.getByRole('heading', { name: /Nguyễn Thị Lan/ })).getByLabelText('đã xác minh'),
     ).toBeInTheDocument();
     expect(mocks.seller).toHaveBeenCalledWith('lan', expect.anything());
+    expect(mocks.artworkStats).toHaveBeenCalledWith('lan', expect.anything());
     expect(mocks.list).toHaveBeenCalledWith(
       expect.objectContaining({ sellerSlug: 'lan' }),
       expect.anything(),
     );
     expect(await screen.findByText('Tranh a1')).toBeInTheDocument();
-    const stats = screen.getByText('lượt tym').closest('dl') as HTMLElement;
-    await waitFor(() => expect(within(stats).getByText('5')).toBeInTheDocument());
-    expect(within(stats).getByText('2')).toBeInTheDocument();
+
+    // Dòng phụ dưới tên: đã bán · lượt tym
+    expect(screen.getByText('14 đã bán · 320 lượt tym')).toBeInTheDocument();
+
+    // Khối 3 số liệu bên phải: tác phẩm | người theo dõi | đang theo dõi
+    const stats = screen.getByText('người theo dõi').closest('dl') as HTMLElement;
+    await waitFor(() => expect(within(stats).getByText('62')).toBeInTheDocument());
+    expect(within(stats).getByRole('button', { name: '12 người theo dõi' })).toBeInTheDocument();
+    expect(within(stats).getByRole('button', { name: '3 đang theo dõi' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Sửa hồ sơ/ })).not.toBeInTheDocument();
+
+    // Bấm Theo dõi => số người theo dõi tăng ngay
+    await user.click(screen.getByRole('button', { name: 'Theo dõi' }));
+    expect(mocks.follow).toHaveBeenCalledWith('u9');
+    expect(
+      await within(stats).findByRole('button', { name: '13 người theo dõi' }),
+    ).toBeInTheDocument();
   });
 
-  it('tab Giới thiệu hiện bio, liên kết; chủ hồ sơ thấy nút sửa', async () => {
+  it('tab Giới thiệu hiện bio, liên kết; chủ hồ sơ thấy nút sửa và không thấy nút Theo dõi', async () => {
     mocks.seller.mockResolvedValue(profile);
     renderArtist('u9');
     await screen.findByRole('heading', { name: /Nguyễn Thị Lan/ });
     expect(screen.getByRole('link', { name: /Sửa hồ sơ/ })).toHaveAttribute('href', '/profile');
+    expect(screen.queryByRole('button', { name: 'Theo dõi' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Giới thiệu' }));
     expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute(
       'href',

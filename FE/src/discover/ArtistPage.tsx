@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { publicApi } from '../artworks/artworks-api';
+import type { ArtworkStats } from '../artworks/types';
 import { useAuth } from '../auth/auth-context';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
+import { ArtistEvents } from '../events/ArtistEvents';
 import { ApiError } from '../lib/api';
 import { conversationsApi } from '../social/conversations/conversations-api';
+import { FollowButton } from '../social/follows/FollowButton';
+import { FollowStats } from '../social/follows/FollowStats';
+import type { FollowStats as FollowStatsData } from '../social/follows/types';
 import { ArtworkFeed } from './ArtworkFeed';
 import { PROFILE_TYPE_LABEL, sellersApi, type SellerProfile } from './sellers-api';
-
-interface Stats {
-  artworks: number;
-  sold: number;
-  likes: number;
-}
 
 const SOCIAL_LABEL = {
   instagram: 'Instagram',
@@ -25,20 +24,31 @@ const SOCIAL_LABEL = {
 /**
  * Trang hồ sơ công khai của nghệ sĩ / gallery (Figma "My Profile - Artists Home"): ảnh đại diện lớn,
  * tên + dấu xác minh, @slug, loại hồ sơ, địa điểm, giới thiệu; bên phải số liệu và nút; dưới là tab
- * Tác phẩm / Giới thiệu.
+ * Tác phẩm / Sự kiện / Giới thiệu.
  */
 export function ArtistPage() {
   const { slug = '' } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'about' ? 'about' : 'artworks';
+  const tabParam = params.get('tab');
+  const tab = tabParam === 'about' || tabParam === 'events' ? tabParam : 'artworks';
   const [p, setP] = useState<SellerProfile | null>(null);
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [stats, setStats] = useState<ArtworkStats | null>(null);
+  const [followStats, setFollowStats] = useState<FollowStatsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+
+  const [prevSlug, setPrevSlug] = useState(slug);
+  if (prevSlug !== slug) {
+    setPrevSlug(slug);
+    setP(null);
+    setStats(null);
+    setFollowStats(null);
+    setError(null);
+  }
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -52,14 +62,8 @@ export function ArtistPage() {
           setError(e instanceof ApiError ? e.message : 'Không tải được hồ sơ');
       },
     );
-    // Số liệu: tính từ tối đa 50 tác phẩm công khai (đủ cho số đếm hiển thị)
-    publicApi.list({ sellerSlug: slug, pageSize: 50 }, ctrl.signal).then(
-      (r) =>
-        setStats({
-          artworks: r.total,
-          sold: r.items.filter((a) => a.status === 'sold_out' || a.listingType === 'sold').length,
-          likes: r.items.reduce((n, a) => n + (a.likeCount ?? 0), 0),
-        }),
+    publicApi.stats(slug, ctrl.signal).then(
+      (r) => setStats(r),
       () => undefined,
     );
     return () => ctrl.abort();
@@ -146,6 +150,11 @@ export function ArtistPage() {
                 <Icon name="pin" size={15} /> {p.location}
               </p>
             )}
+            {stats && (
+              <p className="artist__substats">
+                {stats.soldCount} đã bán · {stats.likeCount} lượt tym
+              </p>
+            )}
             {p.bio && <p className="artist__headline">{p.bio.split('\n')[0]}</p>}
           </div>
         </div>
@@ -153,33 +162,44 @@ export function ArtistPage() {
           <dl className="artist__stats">
             <div>
               <dt>tác phẩm</dt>
-              <dd>{stats ? stats.artworks : '…'}</dd>
+              <dd>{stats ? stats.artworkCount : '…'}</dd>
             </div>
-            <div>
-              <dt>đã bán</dt>
-              <dd>{stats ? stats.sold : '…'}</dd>
-            </div>
-            <div>
-              <dt>lượt tym</dt>
-              <dd>{stats ? stats.likes : '…'}</dd>
-            </div>
+            <FollowStats
+              userId={p.userId}
+              variant="columns"
+              stats={followStats}
+              onStatsLoaded={setFollowStats}
+            />
           </dl>
           <div className="artist__actions">
-            {!isOwner && (
-              <button
-                type="button"
-                className="artist__btn"
-                onClick={() => void messageArtist()}
-                disabled={openingChat}
-              >
-                <Icon name="messages" size={18} />
-                {openingChat ? 'Đang mở…' : 'Nhắn tin'}
-              </button>
-            )}
-            {isOwner && (
+            {isOwner ? (
               <Link to="/profile" className="artist__btn">
                 <Icon name="edit" size={18} /> Sửa hồ sơ
               </Link>
+            ) : (
+              <>
+                <FollowButton
+                  userId={p.userId}
+                  initialFollowing={followStats?.isFollowing ?? false}
+                  className="artist__follow-btn"
+                  onChange={(following, followerCount) =>
+                    setFollowStats((prev) => ({
+                      followerCount,
+                      followingCount: prev?.followingCount ?? 0,
+                      isFollowing: following,
+                    }))
+                  }
+                />
+                <button
+                  type="button"
+                  className="artist__btn"
+                  onClick={() => void messageArtist()}
+                  disabled={openingChat}
+                >
+                  <Icon name="messages" size={18} />
+                  {openingChat ? 'Đang mở…' : 'Nhắn tin'}
+                </button>
+              </>
             )}
             <button type="button" className="artist__btn" onClick={() => void share()}>
               <Icon name="share" size={18} /> {copied ? 'Đã sao chép link' : 'Chia sẻ hồ sơ'}
@@ -197,6 +217,7 @@ export function ArtistPage() {
         {(
           [
             ['artworks', 'Tác phẩm'],
+            ['events', 'Sự kiện'],
             ['about', 'Giới thiệu'],
           ] as const
         ).map(([id, label]) => (
@@ -228,6 +249,8 @@ export function ArtistPage() {
               </div>
             }
           />
+        ) : tab === 'events' ? (
+          <ArtistEvents organizerId={p.userId} name={p.displayName} isOwner={isOwner} />
         ) : (
           <div className="artist__about">
             <section>

@@ -85,7 +85,13 @@ export type NotificationType =
   | 'order.cancelled'
   | 'order.refunded'
   | 'seller_order.shipped'
-  | 'social.message.received';
+  | 'social.message.received'
+  | 'event.registered'
+  | 'event.waitlisted'
+  | 'event.promoted'
+  | 'event.cancelled'
+  | 'organizer.event.registered'
+  | 'followed_artist.event.published';
 
 export interface NotificationItem {
   id: string;
