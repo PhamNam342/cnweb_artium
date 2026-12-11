@@ -179,6 +179,7 @@ Giá tính bằng VND (số nguyên).
 | --- | --- | --- |
 | GET | `/api/artworks` | Công khai: `sellerId`, `sellerSlug`, `tag` (slug), `tags` (nhiều slug, có ít nhất một), `q`, `listingType`, `minPrice` / `maxPrice` (VND), `orientation` (portrait \| landscape \| square), `size` (small \| medium \| large \| xlarge \| oversized, theo cạnh dài nhất), `sort` (… \| popular), `page`, `pageSize` |
 | GET | `/api/artworks/stats?sellerSlug=` | Công khai: tổng hợp 1 câu SQL cho hồ sơ nghệ sĩ `{artworkCount, soldCount, likeCount, commentCount}` (tính các tác phẩm `published` + `sold_out` chưa xóa) |
+| GET | `/api/artworks/stats/platform` | Công khai: số liệu toàn sàn cho landing `{artworkCount, soldCount, artistCount, averagePrice}` — chỉ tác phẩm công khai; `averagePrice` là giá trung bình các tác phẩm có giá |
 | GET | `/api/artworks/:id` | Công khai (chủ tác phẩm xem trước được cả bản nháp) |
 | GET | `/api/artworks/mine` | (seller) Kho: `status` (mặc định ẩn archived, `all`), `folderId` (uuid / `none`), `tagId`, `q`, `sort` + `counts` theo trạng thái |
 | GET | `/api/artworks/mine/:id` | (seller) |
@@ -250,6 +251,10 @@ hoặc vượt giới hạn mỗi ngày) bị xóa khỏi Cloudinary ngay. Seed 
 khi có `CLOUDINARY_*`.
 
 ## Commerce: giỏ hàng, đặt hàng, thanh toán (`/api/cart`, `/api/orders`, `/api/seller-orders`)
+
+> **Tách bạch vai trò:** chỉ tài khoản **nhà sưu tầm** (`collector`) mua hàng được — `/api/cart/*`, `POST /api/orders`,
+> `POST /api/promotions/preview`, `POST /api/invoices/:id/pay` trả 403 cho nghệ sĩ / quản trị (`BuyerOnlyGuard`).
+> Trang **Doanh thu / rút tiền** đã ẩn khỏi web vì chưa tích hợp chuyển khoản ngân hàng; API `/api/payouts/*` vẫn giữ.
 
 ### Luồng mua
 
@@ -451,6 +456,28 @@ Chat trực tiếp giữa hai người dùng; mỗi cặp chỉ có một hội 
 | PATCH | `/api/conversations/:id/mute` | Thành viên | `{until: ISO timestamp \| null}` tắt tiếng hoặc bật lại |
 
 FE đặt ở `/messages` và `/messages/:id`; trang nghệ sĩ có nút **Nhắn tin**, trang tác phẩm có nút **Hỏi về tác phẩm**. Danh sách và badge cập nhật mỗi 15 giây, cuộc trò chuyện đang mở mỗi 4 giây; polling dừng khi tab bị ẩn. Migration social: `1764900000000-Conversations`.
+
+### Thời gian thực (WebSocket `/api/realtime`)
+
+Tin nhắn, "đang nhập…" và thông báo mới được đẩy qua **một** WebSocket (thư viện `ws`, service social).
+Gateway chuyển nguyên kết nối (`upgrade`) sang social; nginx / Caddy phải cho qua header `Upgrade`.
+
+1. Trình duyệt mở `ws(s)://<web>/api/realtime` và gửi `{"type":"auth","token":"<access token>"}` trong 10 giây đầu.
+   Server trả `{"type":"ready"}`. Token sai / hết hạn → đóng với mã **4401**; trình duyệt làm mới token rồi nối lại.
+2. Server chỉ đẩy **id**, dữ liệu vẫn lấy qua REST (quyền xem không đổi):
+
+| Sự kiện | Gửi cho | Khi |
+| --- | --- | --- |
+| `message.created` `{conversationId, messageId, senderId}` | mọi thành viên (cả người gửi, để đồng bộ các tab) | gửi tin |
+| `message.updated` / `message.deleted` `{conversationId, messageId}` | mọi thành viên | sửa / thu hồi |
+| `conversation.read` `{conversationId, userId, messageId}` | mọi thành viên | đánh dấu đã đọc |
+| `typing` `{conversationId, userId}` | thành viên khác | trình duyệt gửi `{"type":"typing","conversationId"}` (tối đa 1 lần / 2 giây, phải là thành viên) |
+| `notification.created` `{notificationId}` | người nhận | có thông báo mới |
+
+3. Sự kiện được phát bằng Postgres `pg_notify` **trong** transaction của thay đổi: chỉ tới trình duyệt sau khi commit,
+   rollback thì không phát. Mỗi instance social `LISTEN` kênh `social_realtime`, nên chạy nhiều instance vẫn đúng.
+4. Server ping 30 giây/lần, đóng kết nối không trả lời. Mất kết nối thì web tự nối lại (1s, 2s, 4s… tối đa 30s)
+   và quay về tải lại định kỳ như trước (tin nhắn 4s, danh sách 15s); đang kết nối thì chỉ tải lại thưa (60s / 120s) làm lưới an toàn.
 
 ## API Social: thông báo (`/api/notifications`)
 

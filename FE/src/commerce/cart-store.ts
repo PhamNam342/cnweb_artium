@@ -20,11 +20,12 @@ export function refreshCartCount(): void {
 }
 
 export function useCartCount(): number {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const buyer = status === 'authenticated' && user?.role === 'collector';
   useEffect(() => {
-    if (status === 'authenticated') refreshCartCount();
+    if (buyer) refreshCartCount();
     else setCartCount(0);
-  }, [status]);
+  }, [buyer]);
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);

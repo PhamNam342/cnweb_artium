@@ -70,6 +70,16 @@ export type AdminArtworkView = ArtworkResponse & {
   sellerActive: boolean;
 };
 
+/** Số liệu toàn sàn (landing). */
+export interface PlatformStats {
+  artworkCount: number;
+  soldCount: number;
+  /** Nghệ sĩ có ít nhất 1 tác phẩm công khai. */
+  artistCount: number;
+  /** Giá trung bình tác phẩm đang rao bán (VND), null nếu chưa có. */
+  averagePrice: number | null;
+}
+
 export interface SellerArtworkSummary {
   days: number;
   counts: {
@@ -419,6 +429,26 @@ export class ArtworksService {
   }
 
   /** Tổng hợp số liệu công khai của một nghệ sĩ bằng 1 câu SQL, không tải danh sách tác phẩm. */
+  async platformStats(): Promise<PlatformStats> {
+    const [row] = await this.dataSource.query<
+      { artworks: number; sold: number; artists: number; avg: string | null }[]
+    >(
+      `SELECT COUNT(*)::int AS artworks,
+              COUNT(*) FILTER (WHERE a.status = 'sold_out' OR a.listing_type = 'sold')::int AS sold,
+              COUNT(DISTINCT a.seller_id)::int AS artists,
+              round(avg(a.price) FILTER (WHERE a.listing_type = 'for_sale' AND a.price > 0)) AS avg
+         FROM artworks a
+        WHERE a.status = ANY($1) AND a.deleted_at IS NULL AND ${VISIBLE_SQL('a')}`,
+      [PUBLIC_STATUSES],
+    );
+    return {
+      artworkCount: row.artworks,
+      soldCount: row.sold,
+      artistCount: row.artists,
+      averagePrice: row.avg === null ? null : Number(row.avg),
+    };
+  }
+
   async publicStats(sellerSlug: string): Promise<ArtworkStatsResponse> {
     const [row] = await this.dataSource.query<ArtworkStatsResponse[]>(
       `SELECT

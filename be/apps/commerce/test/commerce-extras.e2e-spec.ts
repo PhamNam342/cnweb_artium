@@ -604,7 +604,7 @@ describe('Commerce mở rộng (e2e)', () => {
       await http()
         .post(`/api/invoices/${inv.id}/pay`)
         .set(t(seller))
-        .expect(400);
+        .expect(403);
       const paying = (
         await http()
           .post(`/api/invoices/${inv.id}/pay`)
@@ -1024,6 +1024,34 @@ describe('Commerce mở rộng (e2e)', () => {
         .get('/api/seller-stats/me?days=3')
         .set(t(seller3))
         .expect(400);
+    });
+  });
+
+  describe('Tách bạch vai trò', () => {
+    it('nghệ sĩ / quản trị không mua được: giỏ hàng, đặt hàng, xem giảm giá, trả hóa đơn đều 403', async () => {
+      const admin: U = { id: randomUUID(), role: UserRole.Admin };
+      for (const u of [seller, admin]) {
+        const res = await http().get('/api/cart').set(t(u)).expect(403);
+        expect((res.body as { message: string }).message).toContain(
+          'Chỉ tài khoản nhà sưu tầm',
+        );
+        await http()
+          .post('/api/orders')
+          .set(t(u))
+          .send({ items: [{ artworkId: randomUUID(), quantity: 1 }] })
+          .expect(403);
+        await http()
+          .post('/api/promotions/preview')
+          .set(t(u))
+          .send({ code: 'X' })
+          .expect(403);
+        await http()
+          .post(`/api/invoices/${randomUUID()}/pay`)
+          .set(t(u))
+          .expect(403);
+      }
+      // Nhà sưu tầm vẫn dùng bình thường.
+      await http().get('/api/cart').set(t(buyer)).expect(200);
     });
   });
 });

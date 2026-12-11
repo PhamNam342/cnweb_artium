@@ -20,7 +20,7 @@ import { ImagesStep } from './ImagesStep';
 import { TagsStep } from './TagsStep';
 import type { Artwork, Folder, ImageInput, Tag } from './types';
 
-const STEPS = ['Tải ảnh', 'Thông tin tác phẩm', 'Tag'];
+const STEPS = ['Ảnh & thông tin', 'Tag'];
 
 const toImageInput = (i: ImageItem): ImageInput =>
   i.status === 'saved'
@@ -38,7 +38,9 @@ const toImageInput = (i: ImageItem): ImageInput =>
 const isPublic = (a: Artwork | null) => a?.status === 'published' || a?.status === 'sold_out';
 
 /**
- * Đăng / sửa tác phẩm — wizard 3 bước theo Figma "Upload Artwork".
+ * Đăng / sửa tác phẩm — 2 bước:
+ *   1. Chia đôi màn hình: trái tải / sắp xếp ảnh (ghim khi cuộn), phải điền thông tin.
+ *   2. Chọn tag (kèm xem trước thẻ tác phẩm).
  *   /studio/artworks/new        tạo mới
  *   /studio/artworks/:id/edit   sửa
  */
@@ -79,7 +81,6 @@ export function ArtworkEditorPage() {
           const imgs = imagesFromArtwork(a);
           setImages(imgs);
           savedImageKeys.current = imgs.map((i) => i.publicId).join('|');
-          setStep(1);
         }
       })
       .catch((e: unknown) => {
@@ -112,8 +113,7 @@ export function ArtworkEditorPage() {
   }, []);
 
   function validate(s: number): FormErrors {
-    if (s === 0) return validateImages(images);
-    if (s === 1) return validateDetails(form);
+    if (s === 0) return { ...validateImages(images), ...validateDetails(form) };
     return validateTags(form, tags);
   }
 
@@ -142,11 +142,8 @@ export function ArtworkEditorPage() {
     setServerError(null);
     // Lưu nháp chỉ cần tên + ảnh đã tải xong; đăng thì cần đủ 3 bước
     const checks: [number, FormErrors][] = publish
-      ? [0, 1, 2].map((s) => [s, validate(s)])
-      : [
-          [0, images.length ? validateImages(images) : {}],
-          [1, validateDetails(form)],
-        ];
+      ? STEPS.map((_, s) => [s, validate(s)])
+      : [[0, { ...(images.length ? validateImages(images) : {}), ...validateDetails(form) }]];
     for (const [s, e] of checks) {
       if (Object.keys(e).length) return showErrors(s, e);
     }
@@ -230,7 +227,7 @@ export function ArtworkEditorPage() {
   const held = artwork ? artwork.quantityTotal - artwork.quantityAvailable : 0;
 
   return (
-    <div className="wizard" ref={topRef}>
+    <div className="wizard" data-wide={step === 0 || undefined} ref={topRef}>
       <header className="wizard__head">
         <div>
           <p className="wizard__eyebrow">{artwork ? 'Sửa tác phẩm' : 'Đăng tác phẩm'}</p>
@@ -278,11 +275,23 @@ export function ArtworkEditorPage() {
         </div>
       )}
 
-      {step === 0 && <ImagesStep images={images} onChange={updateImages} error={errors.images} />}
-      {step === 1 && (
-        <DetailsStep form={form} errors={errors} folders={folders} heldQuantity={held} set={set} />
+      {step === 0 && (
+        <div className="wizard__columns">
+          <section className="wizard__media" aria-label="Ảnh tác phẩm">
+            <ImagesStep images={images} onChange={updateImages} error={errors.images} />
+          </section>
+          <section className="wizard__details" aria-label="Thông tin tác phẩm">
+            <DetailsStep
+              form={form}
+              errors={errors}
+              folders={folders}
+              heldQuantity={held}
+              set={set}
+            />
+          </section>
+        </div>
       )}
-      {step === 2 && (
+      {step === 1 && (
         <TagsStep
           form={form}
           errors={errors}
@@ -332,7 +341,7 @@ export function ArtworkEditorPage() {
               disabled={uploading}
               onClick={() => goTo(step + 1)}
             >
-              {uploading ? 'Đang tải ảnh…' : 'Tiếp tục'}
+              {uploading ? 'Đang tải ảnh…' : 'Tiếp tục: chọn tag'}
             </button>
           ) : (
             <button

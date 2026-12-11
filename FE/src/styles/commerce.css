@@ -982,3 +982,23 @@
     max-width: 100%;
   }
 }
+
+/* Nghệ sĩ / quản trị xem tác phẩm đang bán: không có nút mua (tách bạch vai trò) */
+.buy-box__note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Trang Hóa đơn: tab + tìm kiếm + bảng nằm chung một khung như Kho tác phẩm */
+.invoice-panel .table-wrap {
+  border: 0;
+  border-radius: 0;
+}
+.invoice-panel .list-toolbar {
+  margin: 0;
+}

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PaymentsService } from '../payments/payments.service';
+import { BuyerOnly } from '../common/buyer-only.guard';
 import { CreateOrderDto, OrderListQueryDto } from './dto/order.dto';
 import type { OrderResponse } from './order.mapper';
 import { OrdersService } from './orders.service';
@@ -30,6 +31,7 @@ export class OrdersController {
    * gọi lại GET /orders/:id cho tới khi có payment.checkoutUrl (thường 1–2 giây).
    * 409 + problems[] nếu có tác phẩm không mua được.
    */
+  @BuyerOnly()
   @Post()
   create(
     @CurrentUser() user: AuthUser,

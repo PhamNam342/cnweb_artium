@@ -12,6 +12,12 @@
   flex-wrap: wrap;
   gap: 16px;
 }
+/* Bộ chọn kỳ thống kê nằm sát góc phải (.crm-tabs mặc định giãn hết chỗ trống) */
+.summary .page-head .crm-tabs {
+  flex: none;
+  margin-left: auto;
+  flex-wrap: nowrap;
+}
 .summary__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));

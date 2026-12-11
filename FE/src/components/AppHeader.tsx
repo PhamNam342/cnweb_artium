@@ -5,6 +5,7 @@ import { NotificationBell } from '../social/notifications/NotificationBell';
 import { ConversationBadgeLink } from '../social/conversations/ConversationBadgeLink';
 import { Icon } from './Icon';
 import { UserMenu } from './UserMenu';
+import { canBuy } from '../lib/roles';
 
 /**
  * Thanh trên cùng của các trang sau đăng nhập (Figma top nav): logo + "Khám phá", "Moments", "Sự kiện";
@@ -48,12 +49,14 @@ export function AppHeader() {
         >
           <Icon name="plus" size={16} strokeWidth={2.6} />
         </Link>
-        <Link to="/cart" className="cart-link" aria-label={`Giỏ hàng (${cartCount} tác phẩm)`}>
-          <Icon name="cart" size={22} />
-          {cartCount > 0 && (
-            <span className="cart-link__count">{cartCount > 99 ? '99+' : cartCount}</span>
-          )}
-        </Link>
+        {canBuy(user) && (
+          <Link to="/cart" className="cart-link" aria-label={`Giỏ hàng (${cartCount} tác phẩm)`}>
+            <Icon name="cart" size={22} />
+            {cartCount > 0 && (
+              <span className="cart-link__count">{cartCount > 99 ? '99+' : cartCount}</span>
+            )}
+          </Link>
+        )}
         <ConversationBadgeLink />
         <NotificationBell />
         <UserMenu />

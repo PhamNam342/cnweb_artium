@@ -8,8 +8,11 @@ import { relativeTime } from '../comments/utils';
 import { notificationsApi } from '../social-api';
 import { UNKNOWN_USER_NAME, type NotificationItem } from '../types';
 import { resolveNotificationPath } from './notification-route';
+import { useRealtimeConnected, useRealtimeEvent } from '../../lib/use-realtime';
 
+/** Tải lại định kỳ: chậm khi WebSocket đang mở (chỉ còn là lưới an toàn), nhanh khi mất kết nối. */
 const POLL_MS = 30_000;
+const POLL_CONNECTED_MS = 180_000;
 const LIST_PAGE_SIZE = 20;
 
 export function NotificationBell() {
@@ -33,6 +36,11 @@ export function NotificationBell() {
     }
   }, []);
 
+  const connected = useRealtimeConnected();
+  useRealtimeEvent((e) => {
+    if (e.type === 'notification.created') void fetchUnreadCount();
+  });
+
   useEffect(() => {
     if (!user) return;
     const ctrl = new AbortController();
@@ -41,9 +49,12 @@ export function NotificationBell() {
       () => undefined,
     );
 
-    const timer = window.setInterval(() => {
-      void fetchUnreadCount();
-    }, POLL_MS);
+    const timer = window.setInterval(
+      () => {
+        void fetchUnreadCount();
+      },
+      connected ? POLL_CONNECTED_MS : POLL_MS,
+    );
 
     const onFocus = () => {
       void fetchUnreadCount();
@@ -62,7 +73,7 @@ export function NotificationBell() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [user, fetchUnreadCount]);
+  }, [user, fetchUnreadCount, connected]);
 
   useEffect(() => {
     if (!open) return;

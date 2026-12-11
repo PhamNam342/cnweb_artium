@@ -17,6 +17,7 @@ import { followsApi, reactionsApi, type ReactionState } from '../social/social-a
 import { ArtCard } from './ArtCard';
 import { priceLabel } from './price';
 import { BuyBox } from '../commerce/BuyBox';
+import { BUYER_ONLY_NOTE, canBuy } from '../lib/roles';
 
 const SHIPPING_LABEL = { box: 'Đóng hộp', crate: 'Đóng thùng gỗ', tube: 'Cuộn trong ống' } as const;
 
@@ -123,10 +124,7 @@ export function ArtworkPage() {
   const status = sold
     ? { tone: 'muted', label: 'Đã bán' }
     : a.listingType === 'for_sale'
-      ? {
-          tone: 'ok',
-          label: a.quantityAvailable > 1 ? `Đang bán · còn ${a.quantityAvailable} bản` : 'Đang bán',
-        }
+      ? { tone: 'ok', label: 'Đang bán' }
       : a.listingType === 'inquire'
         ? { tone: 'info', label: 'Liên hệ để hỏi giá' }
         : { tone: 'muted', label: 'Chỉ trưng bày' };
@@ -193,14 +191,23 @@ export function ArtworkPage() {
         </section>
 
         <aside className="artwork-info">
+          <span className="artwork-info__status" data-tone={status.tone}>
+            {status.label}
+          </span>
+          <h1>{a.title}</h1>
           {a.seller && (
             <div className="artist-chip__row">
-              <Link to={`/artists/${a.seller.slug}`} className="artist-chip">
-                <Avatar name={a.seller.displayName} url={a.seller.avatarUrl} size={40} />
+              <Link to={`/artists/${a.seller.slug}`} className="artist-chip artist-chip--lg">
+                <Avatar name={a.seller.displayName} url={a.seller.avatarUrl} size={56} />
                 <div>
                   <strong>
                     {a.seller.displayName}
-                    {a.seller.isVerified && <span className="verified"> ✓</span>}
+                    {a.seller.isVerified && (
+                      <span className="verified" aria-label="đã xác minh">
+                        {' '}
+                        ✓
+                      </span>
+                    )}
                   </strong>
                   <span>artium.vn/{a.seller.slug}</span>
                 </div>
@@ -212,17 +219,14 @@ export function ArtworkPage() {
               />
             </div>
           )}
-          <h1>{a.title}</h1>
           {a.creatorName && a.creatorName !== a.seller?.displayName && (
             <p className="artwork-info__creator">Tác giả: {a.creatorName}</p>
           )}
           <div className="buy-card" data-tone={status.tone}>
-            <div className="buy-card__head">
-              <span className="buy-card__price" data-sold={sold || undefined}>
-                {priceLabel(a)}
-              </span>
-              <span className="buy-card__status">{status.label}</span>
-            </div>
+            <p className="buy-card__price" data-sold={sold || undefined}>
+              <i aria-hidden="true" />
+              {priceLabel(a)}
+            </p>
             {a.listingType === 'sold' && a.saleRecord?.soldPrice && (
               <p className="field__hint">
                 Đã bán {formatVnd(a.saleRecord.soldPrice)} ₫
@@ -230,10 +234,21 @@ export function ArtworkPage() {
                   ` · ${new Date(a.saleRecord.soldAt).toLocaleDateString('vi-VN')}`}
               </p>
             )}
+            {a.listingType === 'for_sale' && !sold && a.quantityAvailable > 0 && (
+              <p className="buy-card__stock">
+                {a.quantityAvailable > 1
+                  ? `Còn ${a.quantityAvailable} bản — đặt ngay kẻo lỡ!`
+                  : 'Chỉ còn 1 bản duy nhất.'}
+              </p>
+            )}
             {isOwner ? (
-              <Link to={`/studio/artworks/${a.id}/edit`} className="btn btn--outline btn--block">
+              <Link to={`/studio/artworks/${a.id}/edit`} className="btn btn--outline">
                 Sửa tác phẩm
               </Link>
+            ) : a.listingType === 'for_sale' && !sold && a.price && !canBuy(user) ? (
+              <p className="buy-box__note" role="note">
+                {BUYER_ONLY_NOTE}
+              </p>
             ) : a.listingType === 'for_sale' && !sold && a.price ? (
               <BuyBox
                 item={{
@@ -247,23 +262,18 @@ export function ArtworkPage() {
                 signedIn={Boolean(user)}
               />
             ) : a.listingType === 'inquire' ? (
-              <button
-                type="button"
-                className="btn btn--dark btn--block"
-                disabled
-                title="Sắp ra mắt"
-              >
+              <button type="button" className="btn btn--dark" disabled title="Sắp ra mắt">
                 Hỏi giá nghệ sĩ
               </button>
             ) : null}
             {!isOwner && a.seller && (
               <button
                 type="button"
-                className="btn btn--outline btn--block artwork-inquiry"
+                className="btn btn--outline artwork-inquiry"
                 onClick={() => void askAboutArtwork()}
                 disabled={openingInquiry}
               >
-                <Icon name="messages" size={17} />
+                <Icon name="messages" size={18} />
                 {openingInquiry ? 'Đang mở hội thoại…' : 'Hỏi về tác phẩm'}
               </button>
             )}
@@ -272,7 +282,6 @@ export function ArtworkPage() {
                 {inquiryError}
               </p>
             )}
-            {user && !isOwner && isPublic && <ReportButton targetType="artwork" targetId={a.id} />}
             {isOwner && a.moderation && (
               <p className="alert alert--error" role="status">
                 Tác phẩm đang bị quản trị viên ẩn
@@ -301,8 +310,16 @@ export function ArtworkPage() {
             </div>
           )}
 
-          {a.description && <p className="artwork-info__desc">{a.description}</p>}
+          {a.description && (
+            <section className="artwork-info__section" aria-labelledby="aw-about">
+              <h2 id="aw-about" className="artwork-info__label">
+                Về tác phẩm
+              </h2>
+              <p className="artwork-info__desc">{a.description}</p>
+            </section>
+          )}
 
+          <h2 className="artwork-info__label artwork-info__label--rule">Thông số</h2>
           <dl className="facts">
             {facts.map(([k, v]) => (
               <div key={k}>
@@ -313,12 +330,18 @@ export function ArtworkPage() {
           </dl>
 
           {a.tags.length > 0 && (
-            <div className="chips">
+            <div className="chips artwork-info__tags">
               {a.tags.map((t) => (
                 <Link key={t.id} to={`/home?tag=${t.slug}`} className="chip chip--link">
                   {t.name}
                 </Link>
               ))}
+            </div>
+          )}
+
+          {user && !isOwner && isPublic && (
+            <div className="artwork-info__report">
+              <ReportButton targetType="artwork" targetId={a.id} />
             </div>
           )}
         </aside>

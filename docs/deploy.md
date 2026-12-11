@@ -103,6 +103,10 @@ artium.example.com {
 sudo systemctl reload caddy
 ```
 
+Caddy tự chuyển WebSocket (tin nhắn thời gian thực ở `/api/realtime`). Nếu dùng Nginx riêng làm reverse proxy,
+thêm `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";` và `proxy_read_timeout 1h;`
+cho `location /api/realtime` (giống `FE/nginx.conf`).
+
 Mở cổng 80 và 443 trên tường lửa; **không** mở 8080 ra Internet.
 
 Không có IP công khai (máy ở nhà / phòng lab)? Dùng **Cloudflare Tunnel** (`cloudflared tunnel --url http://localhost:8080`)
@@ -172,5 +176,6 @@ dc start commerce
 | Đăng nhập xong bị đăng xuất ngay | Đang chạy `http://` mà `COOKIE_SECURE=true`, hoặc `WEB_ORIGIN` khác địa chỉ đang mở |
 | Thanh toán báo "Chưa cấu hình cổng thanh toán" | Thiếu `VNPAY_TMN_CODE` / `VNPAY_HASH_SECRET` (và `PAYMENT_MOCK_ENABLED=false`) |
 | Đăng ảnh tác phẩm lỗi | Sai `CLOUDINARY_*` |
+| Tin nhắn không tự hiện, phải tải lại trang | Reverse proxy chặn WebSocket — xem mục 4; kiểm tra tab Network → WS `/api/realtime` |
 | Không nhận được email | `SMTP_HOST` trống (mail chỉ in ra log) hoặc sai thông tin SMTP — xem `dc logs identity` |
 | Database bị tạo thiếu sau khi đổi `POSTGRES_USER` | Script tạo database chỉ chạy lần đầu khởi tạo volume; dùng lại user cũ hoặc `dc down -v` (mất dữ liệu) |

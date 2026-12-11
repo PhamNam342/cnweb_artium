@@ -65,14 +65,6 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
       detail: vnd(S.pending.refundAmount),
       tab: 'refunds',
     });
-  if (S && S.pending.payouts > 0)
-    todos.push({
-      icon: 'wallet',
-      label: 'Đợt chi trả cho nghệ sĩ',
-      count: S.pending.payouts,
-      detail: vnd(S.pending.payoutAmount),
-      tab: 'payouts',
-    });
 
   return (
     <div className="admin-overview">

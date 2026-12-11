@@ -72,6 +72,7 @@ export const ROUTES: ServiceRoute[] = [
       '/api/admin/reports',
       '/api/admin/content',
       '/api/social-stats',
+      '/api/realtime',
     ],
   },
   {

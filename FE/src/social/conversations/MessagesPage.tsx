@@ -5,6 +5,8 @@ import { useAuth } from '../../auth/auth-context';
 import { Avatar } from '../../components/Avatar';
 import { Icon } from '../../components/Icon';
 import { ApiError } from '../../lib/api';
+import { realtime } from '../../lib/realtime';
+import { useRealtimeConnected, useRealtimeEvent } from '../../lib/use-realtime';
 import { uploadToCloudinary } from '../../artworks/artworks-api';
 import {
   conversationsApi,
@@ -13,8 +15,14 @@ import {
   type ConversationMessage,
 } from './conversations-api';
 
+// Tin nhắn đến qua WebSocket (/api/realtime). Tải lại định kỳ chỉ là lưới an toàn: chậm khi đang kết nối,
+// nhanh như trước khi mất kết nối.
 const LIST_POLL_MS = 15_000;
 const MESSAGE_POLL_MS = 4_000;
+const LIST_POLL_CONNECTED_MS = 120_000;
+const MESSAGE_POLL_CONNECTED_MS = 60_000;
+const TYPING_SHOW_MS = 4_000;
+const TYPING_SEND_GAP_MS = 2_000;
 const PAGE_SIZE = 30;
 
 interface UiMessage extends ConversationMessage {
@@ -196,6 +204,12 @@ export function MessagesPage() {
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
+  const connected = useRealtimeConnected();
+  const [typingIn, setTypingIn] = useState<string | null>(null);
+  const typingTimer = useRef<number | undefined>(undefined);
+  const lastTypingSent = useRef(0);
+  const refreshListRef = useRef<() => void>(() => undefined);
+  const pollThreadRef = useRef<(full?: boolean) => void>(() => undefined);
   const [replyingTo, setReplyingTo] = useState<ConversationMessage | null>(null);
   const [editing, setEditing] = useState<ConversationMessage | null>(null);
   const [editText, setEditText] = useState('');
@@ -251,14 +265,15 @@ export function MessagesPage() {
         });
     };
     refresh();
-    const timer = window.setInterval(refresh, LIST_POLL_MS);
+    refreshListRef.current = refresh;
+    const timer = window.setInterval(refresh, connected ? LIST_POLL_CONNECTED_MS : LIST_POLL_MS);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [conversationId]);
+  }, [conversationId, connected]);
 
   useEffect(() => {
     if (!conversationId) {
@@ -292,33 +307,67 @@ export function MessagesPage() {
     };
     void loadThread();
 
-    const poll = () => {
-      if (document.visibilityState !== 'visible') return;
+    /**
+     * Lấy tin mới sau tin cuối. `full`: tải lại trang mới nhất và thay tin trùng id
+     * (tin vừa được sửa / thu hồi).
+     */
+    const poll = (full = false) => {
+      if (document.visibilityState !== 'visible' && !full) return;
       const cursor = lastMessageId.current;
       void conversationsApi
         .messages(
           conversationId,
-          cursor ? { after: cursor, limit: 100 } : { limit: PAGE_SIZE },
+          cursor && !full ? { after: cursor, limit: 100 } : { limit: PAGE_SIZE },
           controller.signal,
         )
         .then((page) => {
           if (controller.signal.aborted || page.items.length === 0) return;
           setMessages((current) => {
+            const fresh = new Map(page.items.map((message) => [message.id, message]));
+            const merged = current.map((message) => fresh.get(message.id) ?? message);
             const ids = new Set(current.map((message) => message.id));
-            return [...current, ...page.items.filter((message) => !ids.has(message.id))];
+            return [...merged, ...page.items.filter((message) => !ids.has(message.id))];
           });
+          // Cả hai kiểu đều trả tin mới nhất ở cuối trang.
           lastMessageId.current = page.items.at(-1)?.id ?? cursor;
         })
         .catch(() => undefined);
     };
-    const timer = window.setInterval(poll, MESSAGE_POLL_MS);
-    document.addEventListener('visibilitychange', poll);
+    pollThreadRef.current = poll;
+    const timer = window.setInterval(
+      () => poll(),
+      connected ? MESSAGE_POLL_CONNECTED_MS : MESSAGE_POLL_MS,
+    );
+    const onVisible = () => poll();
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       controller.abort();
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', poll);
+      document.removeEventListener('visibilitychange', onVisible);
+      pollThreadRef.current = () => undefined;
     };
-  }, [canSeeSuggestions, conversationId]);
+  }, [canSeeSuggestions, conversationId, connected]);
+
+  useRealtimeEvent((e) => {
+    if (e.type === 'notification.created') return;
+    const here = e.conversationId === conversationId;
+    if (e.type === 'typing') {
+      if (!here || e.userId === user?.id) return;
+      setTypingIn(e.conversationId);
+      window.clearTimeout(typingTimer.current);
+      typingTimer.current = window.setTimeout(() => setTypingIn(null), TYPING_SHOW_MS);
+      return;
+    }
+    if (here && e.type === 'message.created') {
+      // Người kia đã gửi => thôi hiện "đang nhập".
+      if (e.senderId !== user?.id) setTypingIn(null);
+      pollThreadRef.current();
+    }
+    if (here && (e.type === 'message.updated' || e.type === 'message.deleted'))
+      pollThreadRef.current(true);
+    refreshListRef.current();
+  });
+  useEffect(() => () => window.clearTimeout(typingTimer.current), []);
 
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -704,8 +753,14 @@ export function MessagesPage() {
                   />
                   <div className="messages-thread__person">
                     <strong>{activeConversation.otherParticipant.displayName}</strong>
-                    {activeConversation.otherParticipant.slug && (
-                      <span>@{activeConversation.otherParticipant.slug}</span>
+                    {typingIn === conversationId ? (
+                      <span className="messages-typing" role="status">
+                        Đang nhập…
+                      </span>
+                    ) : (
+                      activeConversation.otherParticipant.slug && (
+                        <span>@{activeConversation.otherParticipant.slug}</span>
+                      )
                     )}
                   </div>
                   <button
@@ -910,7 +965,14 @@ export function MessagesPage() {
                 </div>
                 <textarea
                   value={draft}
-                  onChange={(event) => setDraft(event.currentTarget.value)}
+                  onChange={(event) => {
+                    setDraft(event.currentTarget.value);
+                    const now = Date.now();
+                    if (conversationId && now - lastTypingSent.current > TYPING_SEND_GAP_MS) {
+                      lastTypingSent.current = now;
+                      realtime.sendTyping(conversationId);
+                    }
+                  }}
                   onKeyDown={handleComposerKey}
                   maxLength={2000}
                   placeholder="Viết tin nhắn…"

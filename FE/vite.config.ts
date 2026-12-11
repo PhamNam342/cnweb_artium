@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       // Dev: gọi /api cùng origin, Vite chuyển tiếp tới gateway => cookie refresh token hoạt động như production.
       proxy: {
-        '/api': { target: env.VITE_PROXY_TARGET || 'http://localhost:3000', changeOrigin: true },
+        '/api': { target: env.VITE_PROXY_TARGET || 'http://localhost:3000', changeOrigin: true, ws: true },
       },
     },
     test: {

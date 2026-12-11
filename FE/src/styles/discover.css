@@ -252,12 +252,12 @@ button.menu__item--danger {
   justify-content: center;
 }
 
-/* ================= Chi tiết tác phẩm ================= */
+/* ================= Chi tiết tác phẩm (Figma: ARTWORK Details) ================= */
 .artwork-page {
-  max-width: 1200px;
+  max-width: 1280px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .back-link {
   display: inline-flex;
@@ -265,15 +265,17 @@ button.menu__item--danger {
   gap: 6px;
   align-self: flex-start;
   text-decoration: none;
-  font-size: 14px;
+  font-size: var(--fs-14);
 }
 .artwork-page__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
   align-items: start;
 }
 .gallery {
+  position: sticky;
+  top: 104px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -282,118 +284,99 @@ button.menu__item--danger {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 360px;
-  max-height: 78vh;
-  border-radius: var(--radius-lg);
-  background: var(--c-white);
-  border: 1px solid var(--c-border);
-  padding: 24px;
+  aspect-ratio: 708 / 730;
+  max-height: calc(100vh - 200px);
+  border-radius: 12px;
+  border: 1px solid var(--c-outline);
+  background: #f0f0f0;
+  padding: 32px;
   overflow: hidden;
 }
 .gallery__main img {
   max-width: 100%;
-  max-height: calc(78vh - 48px);
+  max-height: 100%;
   object-fit: contain;
   box-shadow: 0 10px 30px rgba(16, 24, 40, 0.18);
 }
+.gallery__main > span {
+  color: var(--c-text-3);
+  font-size: var(--fs-14);
+}
 .gallery__thumbs {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+  justify-content: center;
 }
 .gallery__thumbs button {
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   padding: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   overflow: hidden;
   border: 2px solid transparent;
   cursor: pointer;
   background: var(--c-surface);
+  opacity: 0.7;
+  transition: opacity 0.15s;
+}
+.gallery__thumbs button:hover,
+.gallery__thumbs button[aria-pressed='true'] {
+  opacity: 1;
 }
 .gallery__thumbs button[aria-pressed='true'] {
-  border-color: var(--c-text);
+  border-color: var(--c-dark);
 }
 .gallery__thumbs img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
+
 .artwork-info {
-  position: sticky;
-  top: 104px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  align-items: stretch;
+  gap: 8px;
+  padding-top: 8px;
+}
+/* Nhãn trạng thái — như chip "TRENDING" của Figma */
+.artwork-info__status {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border: 0.6px solid var(--c-outline);
+  border-radius: 8px;
+  background: rgba(25, 20, 20, 0.05);
+  color: rgba(25, 20, 20, 0.5);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.artwork-info__status[data-tone='ok'] {
+  background: #e6f9ef;
+  border-color: #b7ebcf;
+  color: var(--c-green-text);
+}
+.artwork-info__status[data-tone='info'] {
+  background: #fff7e6;
+  border-color: #ffe2b0;
+  color: #a15c00;
 }
 .artwork-info h1 {
-  font-size: var(--fs-24);
+  font-size: clamp(28px, 2.6vw, 40px);
   font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: #000;
+  overflow-wrap: anywhere;
 }
 .artwork-info__creator {
   color: var(--c-text-2);
   font-size: var(--fs-14);
-  margin-top: -6px;
-}
-/* Thẻ nổi bật: giá + trạng thái + nút mua / sửa */
-.buy-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--c-outline);
-  border-radius: 12px;
-  background: var(--c-light);
-  box-shadow: var(--shadow-md);
-}
-.buy-card[data-tone='ok'] {
-  border-color: #cfe0ff;
-  background: var(--c-primary-soft);
-}
-.buy-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.buy-card__price {
-  font-size: var(--fs-20);
-  font-weight: 700;
-}
-.buy-card__price[data-sold] {
-  color: var(--c-text-2);
-}
-.buy-card__status {
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-12);
-  font-weight: 600;
-  background: var(--c-surface);
-  color: var(--c-text-2);
-}
-.buy-card[data-tone='ok'] .buy-card__status {
-  background: #e6f9ef;
-  color: var(--c-green-text);
-}
-.buy-card[data-tone='info'] .buy-card__status {
-  background: #fff7e6;
-  color: #a15c00;
-}
-.buy-card .btn {
-  min-height: 40px;
-}
-.artwork-social {
-  display: flex;
-  gap: 8px;
-}
-.artwork-info__desc {
-  font-size: var(--fs-14);
-  line-height: 1.6;
-  color: var(--c-text);
-  white-space: pre-line;
 }
 .artist-chip {
   display: flex;
@@ -403,38 +386,153 @@ button.menu__item--danger {
 .artist-chip div {
   display: flex;
   flex-direction: column;
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--c-text-2);
+  min-width: 0;
 }
 .artist-chip strong {
   font-size: var(--fs-14);
   color: var(--c-text);
 }
+.artist-chip--lg div {
+  gap: 4px;
+}
+.artist-chip--lg strong {
+  font-size: var(--fs-24);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--c-dark);
+}
+.artist-chip--lg .verified {
+  font-size: var(--fs-16);
+  color: var(--c-green, #00d973);
+}
+.artist-chip--lg span:not(.verified) {
+  color: rgba(25, 20, 20, 0.5);
+}
+.artwork-info .artist-chip__row {
+  padding: 4px 0 8px;
+}
+
+/* Khối giá + nút — Figma đặt thẳng trên nền, không đóng khung */
+.buy-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 0 24px;
+  border-top: 1px solid var(--c-border);
+}
+.buy-card__price {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-24);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--c-dark);
+}
+.buy-card__price i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--c-primary);
+  flex: none;
+}
+.buy-card__price[data-sold] {
+  color: var(--c-text-2);
+}
+.buy-card__price[data-sold] i,
+.buy-card[data-tone='muted'] .buy-card__price i {
+  background: var(--c-text-3);
+}
+.buy-card[data-tone='info'] .buy-card__price i {
+  background: #f5a524;
+}
+.buy-card__stock {
+  margin-top: -4px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  font-style: italic;
+  color: #000;
+}
+.buy-card .buy-box,
+.buy-card .buy-box__note {
+  align-self: stretch;
+  max-width: 440px;
+}
+.buy-card .btn {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 32px;
+  font-size: var(--fs-16);
+  font-weight: 500;
+}
+.buy-card .buy-box__qty .field__hint {
+  display: none;
+}
+.artwork-inquiry {
+  gap: 8px;
+}
+.artwork-social {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.artwork-info__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+}
+.artwork-info__label {
+  font-size: var(--fs-12);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: rgba(25, 20, 20, 0.7);
+}
+.artwork-info__label--rule {
+  padding-top: 16px;
+  border-top: 1px solid var(--c-border);
+}
+.artwork-info__desc {
+  font-size: var(--fs-16);
+  line-height: 1.55;
+  color: rgba(25, 20, 20, 0.85);
+  white-space: pre-line;
+}
 .facts {
   margin: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 16px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--c-surface-low);
+  gap: 16px 24px;
+  padding: 8px 0 16px;
 }
 .facts div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   min-width: 0;
-  font-size: var(--fs-14);
 }
 .facts dt {
-  color: var(--c-text-2);
   font-size: var(--fs-12);
-}
-.facts dd {
-  overflow-wrap: anywhere;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(25, 20, 20, 0.6);
 }
 .facts dd {
   margin: 0;
+  font-size: var(--fs-16);
+  color: var(--c-dark);
+  overflow-wrap: anywhere;
+}
+.artwork-info__tags {
+  padding-bottom: 8px;
+}
+.artwork-info__report {
+  display: flex;
 }
 .more-by {
   margin-top: 24px;
@@ -491,12 +589,17 @@ button.menu__item--danger {
     grid-template-columns: 1fr;
     gap: 24px;
   }
-  .artwork-info {
+  .gallery {
     position: static;
   }
   .gallery__main {
-    min-height: 240px;
-    padding: 12px;
+    aspect-ratio: auto;
+    min-height: 280px;
+    max-height: 70vh;
+    padding: 16px;
+  }
+  .gallery__main img {
+    max-height: calc(70vh - 32px);
   }
   .masonry {
     column-width: 160px;
@@ -603,5 +706,22 @@ button.menu__item--danger {
     flex-direction: column;
     align-items: center;
     text-align: center;
+  }
+}
+
+@media (max-width: 600px) {
+  .artist-chip--lg strong {
+    font-size: var(--fs-18, 18px);
+  }
+  .artist-chip--lg .avatar {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .buy-card__price {
+    font-size: var(--fs-20);
+  }
+  .more-by__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 }

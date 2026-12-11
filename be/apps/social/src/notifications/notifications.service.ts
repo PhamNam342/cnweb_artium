@@ -2,6 +2,7 @@ import { AuthUser, Page, PageQueryDto, toPage } from '@app/common';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In } from 'typeorm';
+import { publishToUser } from '../realtime/realtime-events';
 import { UserSummary } from '../summaries/user-summary.entity';
 import {
   CreateNotificationInput,
@@ -71,6 +72,11 @@ export class NotificationsService {
        RETURNING id`,
       params,
     );
+    if (rows.length > 0)
+      await publishToUser(m, input.userId, {
+        type: 'notification.created',
+        notificationId: rows[0].id,
+      });
     return rows.length > 0;
   }
 

@@ -50,7 +50,7 @@ export function ArtCard({ a, reaction }: { a: PublicArtwork; reaction?: Reaction
       <div className="x-card__info">
         {a.seller ? (
           <Link to={`/artists/${a.seller.slug}`} className="x-card__artist">
-            <Avatar name={artist} url={a.seller.avatarUrl} size={20} />
+            <Avatar name={artist} url={a.seller.avatarUrl} size={24} />
             <span>{artist}</span>
             {a.seller.isVerified && (
               <span className="x-verified" title="Nghệ sĩ đã xác minh" aria-label="đã xác minh" />
@@ -58,7 +58,7 @@ export function ArtCard({ a, reaction }: { a: PublicArtwork; reaction?: Reaction
           </Link>
         ) : (
           <p className="x-card__artist">
-            <Avatar name={artist} size={20} />
+            <Avatar name={artist} size={24} />
             <span>{artist}</span>
           </p>
         )}

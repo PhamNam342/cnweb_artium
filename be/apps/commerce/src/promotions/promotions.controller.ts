@@ -12,6 +12,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { BuyerOnly } from '../common/buyer-only.guard';
 import {
   CreatePromotionDto,
   PreviewPromotionDto,
@@ -31,6 +32,7 @@ export class PromotionsController {
   constructor(private readonly service: PromotionsService) {}
 
   /** Người mua xem trước số tiền giảm cho giỏ hàng (hoặc items "Mua ngay"). */
+  @BuyerOnly()
   @Post('preview')
   @HttpCode(200)
   preview(
