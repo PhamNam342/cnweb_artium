@@ -187,6 +187,8 @@ export class OrderLifecycleService {
       invoiceNumber: inv.invoiceNumber,
       sellerId: inv.sellerId,
       buyerId: inv.buyerId,
+      customerEmail: inv.customerEmail,
+      customerName: inv.customerName,
       totalAmount: inv.totalAmount,
       paidAt: paidAt.toISOString(),
       items: items.flatMap((i) =>

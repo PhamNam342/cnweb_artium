@@ -120,6 +120,9 @@ describe('Conversations (e2e)', () => {
   afterAll(async () => {
     if (!app) return;
     if (conversationIds.length) {
+      await ds.query(`DELETE FROM outbox WHERE aggregate_id = ANY($1)`, [
+        conversationIds,
+      ]);
       await ds.query(`DELETE FROM conversations WHERE id = ANY($1)`, [
         conversationIds,
       ]);
@@ -162,6 +165,18 @@ describe('Conversations (e2e)', () => {
       [[a.id, b.id].sort().join(':')],
     );
     expect(count[0].count).toBe(1);
+    // CRM: chỉ khi người dùng chủ động nhắn nghệ sĩ (A tạo hội thoại) mới phát social.inquiry.started
+    const inquiry = await ds.query<{ payload: Record<string, string> }[]>(
+      `SELECT payload FROM outbox WHERE aggregate_id = $1 AND event_type = 'social.inquiry.started'`,
+      [first.id],
+    );
+    expect(inquiry).toHaveLength(firstResponse.status === 201 ? 1 : 0);
+    if (inquiry.length) {
+      expect(inquiry[0].payload).toMatchObject({
+        sellerId: b.id,
+        userId: a.id,
+      });
+    }
     await open(a, a.id).expect(400);
     await open(a, randomUUID()).expect(404);
     await http().post('/api/conversations').send({ userId: b.id }).expect(401);

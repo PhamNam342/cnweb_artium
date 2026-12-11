@@ -10,9 +10,11 @@
 import { hash } from 'argon2';
 import { v2 as cloudinary } from 'cloudinary';
 import { config } from 'dotenv';
+import { createHash, createHmac } from 'node:crypto';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
 import { syncCommerceProjections } from './commerce-sync';
+import { syncCrmProjections } from './crm-sync';
 import { syncSocialProjections } from './social-sync';
 
 config({ path: join(__dirname, '..', '.env'), quiet: true });
@@ -789,6 +791,235 @@ async function syncSocial(
   }
 }
 
+/** Crm có thể chưa được migrate — không làm hỏng cả seed. */
+async function syncCrm(
+  identity: DataSource,
+  catalog: DataSource,
+): Promise<void> {
+  const url = process.env.CRM_DATABASE_URL;
+  if (!url) {
+    console.log('  ⚠ Bỏ qua: chưa có CRM_DATABASE_URL trong be/.env');
+    return;
+  }
+  const open = async (k: string) =>
+    process.env[k]
+      ? new DataSource({ type: 'postgres', url: process.env[k] }).initialize()
+      : null;
+  const ds = await new DataSource({ type: 'postgres', url }).initialize();
+  const commerce = await open('COMMERCE_DATABASE_URL').catch(() => null);
+  const social = await open('SOCIAL_DATABASE_URL').catch(() => null);
+  const qr = ds.createQueryRunner();
+  try {
+    const r = await syncCrmProjections(identity, catalog, commerce, social, qr);
+    console.log(
+      `  ${r.users} người dùng, ${r.artworks} tác phẩm, ${r.buyers} khách đã mua`,
+    );
+    await seedCrm(qr);
+  } catch (e) {
+    console.log(
+      `  ⚠ Không đồng bộ được crm (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await qr.release();
+    await Promise.all([ds, commerce, social].map((d) => d?.destroy()));
+  }
+}
+
+/**
+ * Dữ liệu CRM mẫu cho nghệ sĩ Lan: khách (có nhãn), 1 nhóm tĩnh + 1 nhóm theo điều kiện,
+ * 1 chiến dịch email nháp, 1 phòng xem riêng (in link ra). Chạy sau khi đồng bộ; xóa rồi tạo lại mỗi lần seed.
+ */
+async function seedCrm(crm: QueryRunner): Promise<void> {
+  const id = (j: number, i: number) => seedUuid('a', i, 700 + j);
+  const day = 86_400_000;
+  const ago = (d: number) => new Date(Date.now() - d * day);
+  await crm.query(
+    `DELETE FROM contacts WHERE id::text LIKE '00000000-0000-4000-a7%'`,
+  );
+  await crm.query(
+    `DELETE FROM segments WHERE id::text LIKE '00000000-0000-4000-a7%'`,
+  );
+  await crm.query(
+    `DELETE FROM email_campaigns WHERE id::text LIKE '00000000-0000-4000-a7%'`,
+  );
+  await crm.query(
+    `DELETE FROM private_views WHERE id::text LIKE '00000000-0000-4000-a7%'`,
+  );
+
+  // [email, tên, SĐT, nguồn, nhãn, số đơn, tổng chi, mua cách đây (ngày), thêm cách đây (ngày)]
+  const contacts: [
+    string,
+    string,
+    string | null,
+    string,
+    string[],
+    number,
+    number,
+    number | null,
+    number,
+  ][] = [
+    [
+      'thu.ha@example.com',
+      'Đỗ Thu Hà',
+      '0912345678',
+      'purchase',
+      ['vip', 'sơn mài'],
+      4,
+      86_000_000,
+      6,
+      210,
+    ],
+    [
+      'quang.vu@example.com',
+      'Vũ Đức Quang',
+      null,
+      'purchase',
+      ['vip'],
+      2,
+      54_000_000,
+      40,
+      160,
+    ],
+    [
+      'mai.anh@example.com',
+      'Lê Mai Anh',
+      '0987654321',
+      'event',
+      ['triển lãm'],
+      0,
+      0,
+      null,
+      30,
+    ],
+    [
+      'hoang.long@example.com',
+      'Phạm Hoàng Long',
+      null,
+      'inquiry',
+      ['tiềm năng'],
+      0,
+      0,
+      null,
+      12,
+    ],
+    [
+      'linh.chi@example.com',
+      'Ngô Linh Chi',
+      null,
+      'import',
+      ['triển lãm', 'tiềm năng'],
+      1,
+      12_500_000,
+      95,
+      120,
+    ],
+    [
+      'bao.ngoc@example.com',
+      'Trần Bảo Ngọc',
+      null,
+      'manual',
+      [],
+      0,
+      0,
+      null,
+      3,
+    ],
+  ];
+  for (const [i, c] of contacts.entries()) {
+    await crm.query(
+      `INSERT INTO contacts (id, seller_id, email, full_name, phone, source, tags, total_orders, total_spent, last_order_at, created_at, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       ON CONFLICT (seller_id, email) DO NOTHING`,
+      [
+        id(1, i + 1),
+        U.lan,
+        c[0],
+        c[1],
+        c[2],
+        c[3],
+        c[4],
+        c[5],
+        c[6],
+        c[7] === null ? null : ago(c[7]),
+        ago(c[8]),
+        i === 0 ? 'Thích tranh khổ lớn, hay mua dịp cuối năm.' : null,
+      ],
+    );
+  }
+  await crm.query(
+    `INSERT INTO segments (id, seller_id, name, type) VALUES ($1, $2, 'Khách VIP', 'static')`,
+    [id(2, 1), U.lan],
+  );
+  await crm.query(
+    `INSERT INTO segment_members (segment_id, contact_id)
+     SELECT $1, id FROM contacts WHERE seller_id = $2 AND 'vip' = ANY(tags)`,
+    [id(2, 1), U.lan],
+  );
+  await crm.query(
+    `INSERT INTO segments (id, seller_id, name, type, rules) VALUES ($1, $2, 'Mua trong 60 ngày', 'dynamic', $3)`,
+    [
+      id(2, 2),
+      U.lan,
+      JSON.stringify([{ field: 'last_order_days', op: 'lte', value: 60 }]),
+    ],
+  );
+  await crm.query(
+    `INSERT INTO segment_members (segment_id, contact_id)
+     SELECT $1, id FROM contacts WHERE seller_id = $2 AND last_order_at >= now() - interval '60 days'`,
+    [id(2, 2), U.lan],
+  );
+  await crm.query(
+    `UPDATE segments s SET member_count = (SELECT COUNT(*) FROM segment_members m WHERE m.segment_id = s.id),
+       last_computed_at = now() WHERE s.seller_id = $1`,
+    [U.lan],
+  );
+  await crm.query(
+    `INSERT INTO email_campaigns (id, seller_id, name, subject, body_html)
+     VALUES ($1, $2, 'Bộ sưu tập Thu 2026', 'Ra mắt bộ tranh sơn mài mùa thu',
+       '<p style="margin:0 0 12px;line-height:1.6">Chào bạn,</p><p style="margin:0 0 12px;line-height:1.6">Mình vừa hoàn thành loạt tranh sơn mài mới về phố cổ Hà Nội. Khách thân thiết được xem trước một tuần.</p><p style="margin:0 0 12px;line-height:1.6">Xem tại: <a href="http://localhost:5173/artists/nguyen-thi-lan">http://localhost:5173/artists/nguyen-thi-lan</a></p>')`,
+    [id(3, 1), U.lan],
+  );
+  await crm.query(
+    `INSERT INTO campaign_segments (campaign_id, segment_id) VALUES ($1, $2)`,
+    [id(3, 1), id(2, 1)],
+  );
+
+  // Phòng xem riêng: token tính giống CrmLinks (HMAC CRM_LINK_SECRET)
+  const secret = process.env.CRM_LINK_SECRET || 'dev-crm-link-secret-change-me';
+  const pvId = id(4, 1);
+  const token = createHmac('sha256', secret)
+    .update(`pv.${pvId}.1`)
+    .digest('base64url')
+    .slice(0, 43);
+  await crm.query(
+    `INSERT INTO private_views (id, seller_id, title, description, access_token_hash, expires_at)
+     VALUES ($1, $2, 'Xem trước: Sơn mài phố cổ', 'Bộ tác phẩm chọn riêng cho khách thân thiết trước ngày mở bán.', $3, $4)`,
+    [
+      pvId,
+      U.lan,
+      createHash('sha256').update(token).digest('hex'),
+      new Date(Date.now() + 30 * day),
+    ],
+  );
+  // Mọi tác phẩm chưa gỡ của Lan (kể cả nháp: phòng xem riêng dùng để cho khách xem trước khi mở bán)
+  await crm.query(
+    `INSERT INTO private_view_artworks (private_view_id, artwork_id, display_order)
+     SELECT $1, artwork_id, ROW_NUMBER() OVER (ORDER BY title) - 1
+       FROM artwork_summaries WHERE seller_id = $2 AND status NOT IN ('archived', 'deleted')`,
+    [pvId, U.lan],
+  );
+  await crm.query(
+    `INSERT INTO private_view_invitees (private_view_id, contact_id, email)
+     SELECT $1, id, email FROM contacts WHERE seller_id = $2 AND 'vip' = ANY(tags)`,
+    [pvId, U.lan],
+  );
+  const web = (process.env.WEB_ORIGIN || 'http://localhost:5173').replace(
+    /\/$/,
+    '',
+  );
+  console.log(`  Phòng xem riêng mẫu: ${web}/pv/${token}`);
+}
+
 /**
  * Bình luận mẫu trên tác phẩm "Phố cổ mùa thu": 4 bình luận gốc + 2 trả lời (1 của nghệ sĩ).
  * Ghi thẳng social_db, rồi cập nhật artworks.comment_count ở catalog_db cho khớp.
@@ -1128,6 +1359,8 @@ async function main(): Promise<void> {
     await seedNotifications();
     console.log('▶ commerce: đồng bộ tác phẩm + nghệ sĩ cho giỏ hàng');
     await syncCommerce(identityDs, catalogDs);
+    console.log('▶ crm: đồng bộ danh bạ khách + dữ liệu mẫu');
+    await syncCrm(identityDs, catalogDs);
 
     console.log(`\n✔ Xong. Mật khẩu mọi tài khoản: ${SEED_PASSWORD}\n`);
     console.table(
