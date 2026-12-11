@@ -12,12 +12,14 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { BuyerOnly } from '../common/buyer-only.guard';
 import type { CartResponse } from './cart.service';
 import { CartService } from './cart.service';
 import { AddCartItemDto, UpdateCartItemDto } from './dto/cart.dto';
 
 @ApiTags('cart')
 @ApiBearerAuth()
+@BuyerOnly()
 @Controller('cart')
 export class CartController {
   constructor(private readonly cart: CartService) {}

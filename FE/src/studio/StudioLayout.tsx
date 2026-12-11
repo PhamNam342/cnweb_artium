@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth-context';
 import { AppHeader } from '../components/AppHeader';
 import { SiteFooter } from '../components/SiteFooter';
 import { Icon, type IconName } from '../components/Icon';
+import { BUYER_ONLY_NOTE, canBuy } from '../lib/roles';
 
 interface NavItem {
   to: string;
@@ -12,6 +13,8 @@ interface NavItem {
   end: boolean;
   sellerOnly?: boolean;
   adminOnly?: boolean;
+  /** Chỉ nhà sưu tầm (người mua). */
+  buyerOnly?: boolean;
 }
 
 /**
@@ -36,7 +39,6 @@ const GROUPS: NavItem[][] = [
     },
     { to: '/studio/orders', label: 'Đơn bán', icon: 'truck', end: true, sellerOnly: true },
     { to: '/studio/invoices', label: 'Hóa đơn', icon: 'invoice', end: false, sellerOnly: true },
-    { to: '/studio/payouts', label: 'Doanh thu', icon: 'wallet', end: true, sellerOnly: true },
     {
       to: '/studio/contacts',
       label: 'Danh bạ khách',
@@ -64,7 +66,7 @@ const GROUPS: NavItem[][] = [
     { to: '/studio/promotions', label: 'Khuyến mãi', icon: 'tag', end: true, sellerOnly: true },
   ],
   [
-    { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false },
+    { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false, buyerOnly: true },
     { to: '/admin', label: 'Quản trị', icon: 'shield', end: false, adminOnly: true },
   ],
 ];
@@ -74,7 +76,10 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
   const { user } = useAuth();
   const groups = GROUPS.map((g) =>
     g.filter(
-      (n) => (!n.sellerOnly || user?.role === 'seller') && (!n.adminOnly || user?.role === 'admin'),
+      (n) =>
+        (!n.sellerOnly || user?.role === 'seller') &&
+        (!n.adminOnly || user?.role === 'admin') &&
+        (!n.buyerOnly || user?.role === 'collector'),
     ),
   ).filter((g) => g.length > 0);
   return (
@@ -116,6 +121,28 @@ export function SiteLayout({ children }: { children: ReactNode }) {
 export const StudioLayout = AppLayout;
 
 /** Chỉ tài khoản nghệ sĩ mới vào được trang studio. */
+/** Trang mua hàng (giỏ, thanh toán, đơn mua): chỉ nhà sưu tầm. */
+export function RequireBuyer({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  if (canBuy(user)) return <>{children}</>;
+  return (
+    <AppLayout>
+      <div className="empty">
+        <h1 style={{ fontSize: 24 }}>Trang dành cho người mua</h1>
+        <p className="empty__title" style={{ maxWidth: 460 }}>
+          {BUYER_ONLY_NOTE}
+        </p>
+        <Link
+          to={user?.role === 'seller' ? '/studio/summary' : '/home'}
+          className="btn btn--outline"
+        >
+          {user?.role === 'seller' ? 'Về trang Tổng quan' : 'Về trang Khám phá'}
+        </Link>
+      </div>
+    </AppLayout>
+  );
+}
+
 export function RequireSeller({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   if (user?.role === 'seller') return <>{children}</>;

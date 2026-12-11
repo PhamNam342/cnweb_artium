@@ -11,9 +11,8 @@ import { CheckoutPage } from './CheckoutPage';
 import { InvoicePayPage } from './InvoicePayPage';
 import { InvoiceEditorPage, InvoicesPage } from './InvoicesPage';
 import { OrderDetailPage } from './OrderDetailPage';
-import { PayoutsPage } from './PayoutsPage';
 import { PromotionsPage } from './PromotionsPage';
-import type { Invoice, Order, PayoutSummary } from './types';
+import type { Invoice, Order } from './types';
 
 const m = vi.hoisted(() => ({
   getCart: vi.fn(),
@@ -463,72 +462,6 @@ describe('Hóa đơn', () => {
     renderAt(<InvoicePayPage />, '/invoices/:id', '/invoices/i1');
     expect(await screen.findByText(/Cảm ơn bạn!/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Thanh toán ngay' })).not.toBeInTheDocument();
-  });
-});
-
-describe('Doanh thu', () => {
-  const summary = (over: Partial<PayoutSummary> = {}): PayoutSummary => ({
-    account: null,
-    holdDays: 3,
-    minAmount: 50_000,
-    feePercent: 10,
-    available: {
-      amount: 540_000,
-      items: [
-        {
-          source: 'order',
-          id: 's1',
-          number: 'ART-1',
-          amount: 540_000,
-          settledAt: new Date().toISOString(),
-          availableAt: new Date().toISOString(),
-        },
-      ],
-    },
-    onHold: { amount: 0, items: [] },
-    inProgressAmount: 0,
-    paidOutAmount: 0,
-    ...over,
-  });
-
-  it('chưa có tài khoản: không rút được; thêm tài khoản rồi rút', async () => {
-    m.summary.mockResolvedValueOnce(summary());
-    m.summary.mockResolvedValue(
-      summary({
-        account: {
-          bankBin: '970436',
-          bankName: 'Vietcombank',
-          accountNumber: '0011002233',
-          accountName: 'LAN',
-          isVerified: false,
-          updatedAt: new Date().toISOString(),
-        },
-      }),
-    );
-    m.payoutList.mockResolvedValue({ items: [] });
-    m.saveAccount.mockResolvedValue({});
-    m.payoutRequest.mockResolvedValue({});
-    vi.stubGlobal('confirm', () => true);
-    renderAt(<PayoutsPage />, '/', '/', 'seller');
-    const withdraw = await screen.findByRole('button', { name: 'Rút tiền' });
-    expect(withdraw).toBeDisabled();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Thêm tài khoản' }));
-    const dialog = screen.getByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '0011002233');
-    await userEvent.type(within(dialog).getByLabelText(/Tên chủ tài khoản/), 'LAN');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
-    await waitFor(() =>
-      expect(m.saveAccount).toHaveBeenCalledWith({
-        bankBin: '970436',
-        bankName: 'Vietcombank',
-        accountNumber: '0011002233',
-        accountName: 'LAN',
-      }),
-    );
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeEnabled());
-    await userEvent.click(screen.getByRole('button', { name: 'Rút tiền' }));
-    expect(m.payoutRequest).toHaveBeenCalled();
   });
 });
 

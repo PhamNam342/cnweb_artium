@@ -2,15 +2,9 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { adminApi } from '../commerce/commerce-api';
-import { formatDateTime, PAYOUT_LABEL, REFUND_LABEL, vnd } from '../commerce/labels';
+import { formatDateTime, REFUND_LABEL, vnd } from '../commerce/labels';
 import { PromotionsPage } from '../commerce/PromotionsPage';
-import type {
-  AdminRefund,
-  Payout,
-  PayoutStatus,
-  RefundAttention,
-  RefundStatus,
-} from '../commerce/types';
+import type { AdminRefund, RefundAttention, RefundStatus } from '../commerce/types';
 import { Dialog } from '../components/Dialog';
 import { ApiError } from '../lib/api';
 import { AppLayout } from '../studio/StudioLayout';
@@ -20,15 +14,13 @@ import { OverviewTab } from './OverviewTab';
 import { UsersTab } from './UsersTab';
 import { VerificationsTab } from './VerificationsTab';
 
-type Tab =
-  'overview' | 'users' | 'verifications' | 'moderation' | 'refunds' | 'payouts' | 'promotions';
+type Tab = 'overview' | 'users' | 'verifications' | 'moderation' | 'refunds' | 'promotions';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Tổng quan' },
   { id: 'users', label: 'Người dùng' },
   { id: 'verifications', label: 'Xác minh nghệ sĩ' },
   { id: 'moderation', label: 'Kiểm duyệt' },
   { id: 'refunds', label: 'Hoàn tiền' },
-  { id: 'payouts', label: 'Chi trả nghệ sĩ' },
   { id: 'promotions', label: 'Mã giảm giá sàn' },
 ];
 
@@ -75,17 +67,13 @@ export function AdminPage() {
           <RefundsAdmin />
         </>
       )}
-      {tab === 'payouts' && <PayoutsAdmin />}
       {tab === 'promotions' && <PromotionsPage platform />}
     </div>
   );
 }
 
 type Action =
-  | { kind: 'complete-refund'; refund: AdminRefund }
-  | { kind: 'reject-refund'; refund: AdminRefund }
-  | { kind: 'payout-paid'; payout: Payout }
-  | { kind: 'payout-failed'; payout: Payout };
+  { kind: 'complete-refund'; refund: AdminRefund } | { kind: 'reject-refund'; refund: AdminRefund };
 
 function RefundsAdmin() {
   const [status, setStatus] = useState<RefundStatus>('pending');
@@ -240,130 +228,6 @@ function RefundsAdmin() {
   );
 }
 
-function PayoutsAdmin() {
-  const [status, setStatus] = useState<PayoutStatus>('pending');
-  const [items, setItems] = useState<Payout[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [action, setAction] = useState<Action | null>(null);
-  const [reload, setReload] = useState(0);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    adminApi.payouts(status, ctrl.signal).then(
-      (p) => setItems(p.items),
-      (e: unknown) => {
-        if (!ctrl.signal.aborted)
-          setError(e instanceof ApiError ? e.message : 'Không tải được dữ liệu');
-      },
-    );
-    return () => ctrl.abort();
-  }, [status, reload]);
-
-  async function processing(p: Payout) {
-    try {
-      await adminApi.payoutProcessing(p.id);
-      setReload((n) => n + 1);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không cập nhật được');
-    }
-  }
-
-  return (
-    <>
-      {error && (
-        <p className="alert alert--error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="chip-row" role="group" aria-label="Lọc trạng thái chi trả">
-        {(['pending', 'processing', 'paid', 'failed'] as PayoutStatus[]).map((s) => (
-          <button
-            key={s}
-            type="button"
-            className="chip"
-            aria-pressed={status === s}
-            onClick={() => setStatus(s)}
-          >
-            {PAYOUT_LABEL[s]}
-          </button>
-        ))}
-      </div>
-      {!items ? (
-        <p className="field__hint">Đang tải…</p>
-      ) : items.length === 0 ? (
-        <div className="empty">
-          <p className="empty__title">Không có đợt chi trả nào.</p>
-        </div>
-      ) : (
-        <ul className="order-list">
-          {items.map((p) => (
-            <li key={p.id} className="order-card">
-              <div className="order-card__head">
-                <div>
-                  <h3 className="order-card__seller">{p.seller.displayName}</h3>
-                  <p className="field__hint">Yêu cầu lúc {formatDateTime(p.createdAt)}</p>
-                </div>
-                <strong>{vnd(p.amount)}</strong>
-              </div>
-              {p.account && (
-                <p className="ship-to">
-                  <strong>Chuyển tới:</strong> {p.account.bankName} · {p.account.accountNumber} ·{' '}
-                  {p.account.accountName}
-                  {p.account.isVerified ? ' · đã xác minh' : ' · chưa xác minh'}
-                </p>
-              )}
-              <p className="field__hint">Gồm: {p.items.map((i) => i.number).join(', ')}</p>
-              {p.status === 'pending' || p.status === 'processing' ? (
-                <div className="pay-panel__actions">
-                  {p.status === 'pending' && (
-                    <button
-                      type="button"
-                      className="btn btn--outline btn--sm"
-                      onClick={() => void processing(p)}
-                    >
-                      Đang chuyển
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--sm"
-                    onClick={() => setAction({ kind: 'payout-paid', payout: p })}
-                  >
-                    Đã chuyển
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--outline btn--sm"
-                    onClick={() => setAction({ kind: 'payout-failed', payout: p })}
-                  >
-                    Chuyển lỗi
-                  </button>
-                </div>
-              ) : (
-                <p className="field__hint">
-                  {PAYOUT_LABEL[p.status]}
-                  {p.transferReference && ` · Mã GD ${p.transferReference}`}
-                  {p.failureReason && ` · ${p.failureReason}`}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {action && (
-        <ActionDialog
-          action={action}
-          onClose={() => setAction(null)}
-          onDone={() => {
-            setAction(null);
-            setReload((n) => n + 1);
-          }}
-        />
-      )}
-    </>
-  );
-}
-
 const ACTION_TEXT: Record<Action['kind'], { title: string; label: string; submit: string }> = {
   'complete-refund': {
     title: 'Ghi nhận đã hoàn tiền',
@@ -371,12 +235,6 @@ const ACTION_TEXT: Record<Action['kind'], { title: string; label: string; submit
     submit: 'Xác nhận đã hoàn',
   },
   'reject-refund': { title: 'Từ chối hoàn tiền', label: 'Lý do từ chối', submit: 'Từ chối' },
-  'payout-paid': {
-    title: 'Ghi nhận đã chuyển tiền',
-    label: 'Mã giao dịch chuyển khoản',
-    submit: 'Xác nhận đã chuyển',
-  },
-  'payout-failed': { title: 'Chuyển tiền lỗi', label: 'Lý do', submit: 'Lưu' },
 };
 
 function ActionDialog({
@@ -400,9 +258,7 @@ function ActionDialog({
     try {
       const v = text.trim();
       if (action.kind === 'complete-refund') await adminApi.completeRefund(action.refund.id, v);
-      else if (action.kind === 'reject-refund') await adminApi.rejectRefund(action.refund.id, v);
-      else if (action.kind === 'payout-paid') await adminApi.payoutPaid(action.payout.id, v);
-      else await adminApi.payoutFailed(action.payout.id, v);
+      else await adminApi.rejectRefund(action.refund.id, v);
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không lưu được');
@@ -410,7 +266,7 @@ function ActionDialog({
     }
   }
 
-  const amount = 'refund' in action ? action.refund.amount : action.payout.amount;
+  const amount = action.refund.amount;
   return (
     <Dialog title={t.title} onClose={onClose}>
       <form className="dialog-form" onSubmit={(e) => void submit(e)} noValidate>
@@ -421,7 +277,7 @@ function ActionDialog({
           <span className="field__label">{t.label}</span>
           <input
             className="input"
-            maxLength={action.kind.endsWith('failed') || action.kind === 'reject-refund' ? 255 : 64}
+            maxLength={action.kind === 'reject-refund' ? 255 : 64}
             value={text}
             onChange={(e) => setText(e.target.value)}
             autoFocus

@@ -195,4 +195,29 @@ describe('Artwork stats (e2e)', () => {
       .set(bearer(sellerId, UserRole.Seller))
       .expect(400);
   });
+
+  it('số liệu toàn sàn: chỉ tính tác phẩm công khai, giá trung bình tác phẩm đang bán', async () => {
+    const before = (
+      await http().get('/api/artworks/stats/platform').expect(200)
+    ).body as { artworkCount: number; soldCount: number; artistCount: number };
+    const sellerId = await createSeller(`platform-${Date.now()}`);
+    await ds.query(
+      `INSERT INTO artworks (seller_id, title, status, listing_type, price)
+       VALUES ($1, 'A', 'published', 'for_sale', 1000000),
+              ($1, 'B', 'sold_out', 'for_sale', 3000000),
+              ($1, 'Nháp', 'draft', 'for_sale', 9000000)`,
+      [sellerId],
+    );
+    const after = (await http().get('/api/artworks/stats/platform').expect(200))
+      .body as {
+      artworkCount: number;
+      soldCount: number;
+      artistCount: number;
+      averagePrice: number;
+    };
+    expect(after.artworkCount - before.artworkCount).toBe(2);
+    expect(after.soldCount - before.soldCount).toBe(1);
+    expect(after.artistCount - before.artistCount).toBe(1);
+    expect(after.averagePrice).toBeGreaterThan(0);
+  });
 });

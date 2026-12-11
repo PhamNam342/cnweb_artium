@@ -12,6 +12,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { BuyerOnly } from '../common/buyer-only.guard';
 import { InvoiceListQueryDto, SaveInvoiceDto } from './dto/invoice.dto';
 import { InvoiceStatus } from './invoice.entities';
 import {
@@ -57,6 +58,7 @@ export class InvoicesController {
   }
 
   /** Khách bấm "Thanh toán" (cần đăng nhập). */
+  @BuyerOnly()
   @Post(':id/pay')
   @HttpCode(200)
   pay(

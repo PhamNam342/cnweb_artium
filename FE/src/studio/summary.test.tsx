@@ -15,9 +15,7 @@ const sm = vi.hoisted(() => ({
   social: vi.fn(),
   publicSales: vi.fn(),
 }));
-const po = vi.hoisted(() => ({ summary: vi.fn() }));
 vi.mock('./summary-api', () => ({ summaryApi: sm }));
-vi.mock('../commerce/commerce-api', () => ({ payoutsApi: po }));
 
 afterEach(() => vi.clearAllMocks());
 
@@ -101,12 +99,10 @@ describe('SummaryPage', () => {
     sm.sales.mockResolvedValue(sales);
     sm.artworks.mockResolvedValue(artworks);
     sm.social.mockResolvedValue(social);
-    po.summary.mockResolvedValue({ available: { amount: 900_000, items: [] } });
     renderPage();
 
     expect(await screen.findByText('2 đơn chờ gửi hàng')).toBeInTheDocument();
     expect(screen.getByText('1 tác phẩm nháp chưa đăng')).toBeInTheDocument();
-    expect(await screen.findByText('Có tiền rút được')).toBeInTheDocument();
     const tiles = screen.getByRole('region', { name: 'Chỉ số chính' });
     expect(within(tiles).getByText('11,3tr ₫')).toBeInTheDocument();
     expect(within(tiles).getByText('12')).toBeInTheDocument();
@@ -128,7 +124,6 @@ describe('SummaryPage', () => {
     sm.sales.mockResolvedValue({ ...sales, salesCount: 0, lastSales: [], toShip: 0 });
     sm.artworks.mockRejectedValue(new ApiError(503, 'Dịch vụ kho đang bận'));
     sm.social.mockResolvedValue({ ...social, upcomingEvents: [] });
-    po.summary.mockResolvedValue({ available: { amount: 0, items: [] } });
     renderPage();
 
     expect((await screen.findAllByText('Dịch vụ kho đang bận')).length).toBeGreaterThan(0);

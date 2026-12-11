@@ -79,10 +79,6 @@ export function InvoicesPage() {
       <header className="page-head">
         <div>
           <h1 className="page-head__title">Hóa đơn</h1>
-          <p className="page-head__desc">
-            Bán nhanh ngoài giỏ hàng (commission, khách quen…): lập hóa đơn rồi gửi link để khách
-            thanh toán online.
-          </p>
         </div>
         <Link to="/studio/invoices/new" className="btn btn--primary">
           <Icon name="plus" size={16} aria-hidden />
@@ -110,151 +106,156 @@ export function InvoicesPage() {
         </div>
       )}
 
-      <div className="list-toolbar">
-        <div className="tabs" role="tablist" aria-label="Trạng thái hóa đơn">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={tab === t.id}
-              onClick={() => {
-                setTab(t.id);
-                setPage(1);
-              }}
-            >
-              {t.label}
-              {t.id !== 'all' && data && data.counts[t.id] > 0 && (
-                <span className={t.id === 'sent' ? 'tab__count' : 'tab__count tab__count--muted'}>
-                  {data.counts[t.id]}
-                </span>
-              )}
-            </button>
-          ))}
+      <div className="panel invoice-panel">
+        <div className="list-toolbar">
+          <div className="tabs" role="tablist" aria-label="Trạng thái hóa đơn">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                className="tab"
+                aria-selected={tab === t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  setPage(1);
+                }}
+              >
+                {t.label}
+                {t.id !== 'all' && data && data.counts[t.id] > 0 && (
+                  <span className={t.id === 'sent' ? 'tab__count' : 'tab__count tab__count--muted'}>
+                    {data.counts[t.id]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+          <label className="list-search">
+            <Icon name="search" size={16} aria-hidden />
+            <input
+              type="search"
+              className="input input--search"
+              placeholder="Tìm số hóa đơn, tên hoặc email khách"
+              aria-label="Tìm hóa đơn"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
         </div>
-        <label className="list-search">
-          <Icon name="search" size={16} aria-hidden />
-          <input
-            type="search"
-            className="input input--search"
-            placeholder="Tìm số hóa đơn, tên hoặc email khách"
-            aria-label="Tìm hóa đơn"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-      </div>
 
-      {error && (
-        <p className="alert alert--error" role="alert">
-          {error}
-        </p>
-      )}
-      {!data ? (
-        <p className="field__hint">Đang tải…</p>
-      ) : rows.length === 0 ? (
-        <div className="empty invoice-empty">
-          <Icon name="invoice" size={32} aria-hidden />
-          <p className="empty__title">
-            {q ? 'Không có hóa đơn nào khớp tìm kiếm.' : 'Chưa có hóa đơn nào.'}
+        {error && (
+          <p className="alert alert--error" role="alert">
+            {error}
           </p>
-          {!q && tab === 'all' && (
-            <Link to="/studio/invoices/new" className="btn btn--outline btn--sm">
-              Lập hóa đơn đầu tiên
-            </Link>
-          )}
-        </div>
-      ) : (
-        <div className="table-wrap">
-          <table className="data-table invoice-table">
-            <thead>
-              <tr>
-                <th>Hóa đơn</th>
-                <th>Khách</th>
-                <th>Ngày</th>
-                <th className="num">Tổng</th>
-                <th>Trạng thái</th>
-                <th aria-label="Thao tác" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((i) => {
-                const overdue =
-                  i.status === 'sent' && !!i.dueAt && now > 0 && new Date(i.dueAt).getTime() < now;
-                const open = () => navigate(`/studio/invoices/${i.id}`);
-                return (
-                  <tr key={i.id} className="row-link" onClick={open}>
-                    <td>
-                      <Link
-                        to={`/studio/invoices/${i.id}`}
-                        className="invoice-no"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {i.invoiceNumber}
-                      </Link>
-                      <small className="cell-sub">
-                        {i.items.length} mục · {i.items[0]?.description ?? ''}
-                      </small>
-                    </td>
-                    <td>
-                      <div className="person-cell">
-                        <span className="avatar-initial" aria-hidden>
-                          {i.customerName.trim().charAt(0).toUpperCase()}
-                        </span>
-                        <div>
-                          {i.customerName}
-                          <small className="cell-sub">{i.customerEmail}</small>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="nowrap">
-                      {dateLabel(i)}
-                      {i.dueAt && i.status === 'sent' && (
-                        <small className={overdue ? 'cell-sub cell-sub--danger' : 'cell-sub'}>
-                          {overdue ? 'Quá hạn ' : 'Hạn '}
-                          {formatDate(i.dueAt)}
-                        </small>
-                      )}
-                    </td>
-                    <td className="num">
-                      <strong>{vnd(i.totalAmount)}</strong>
-                      {i.discountAmount > 0 && (
-                        <small className="cell-sub">Giảm {vnd(i.discountAmount)}</small>
-                      )}
-                    </td>
-                    <td>
-                      <span className="status-pill" data-status={i.status}>
-                        {INVOICE_LABEL[i.status]}
-                      </span>
-                    </td>
-                    <td className="row-actions">
-                      {i.status === 'sent' && (
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          title="Sao chép link thanh toán"
-                          aria-label={`Sao chép link thanh toán ${i.invoiceNumber}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void copyLink(i);
-                          }}
+        )}
+        {!data ? (
+          <p className="field__hint">Đang tải…</p>
+        ) : rows.length === 0 ? (
+          <div className="empty invoice-empty">
+            <Icon name="invoice" size={32} aria-hidden />
+            <p className="empty__title">
+              {q ? 'Không có hóa đơn nào khớp tìm kiếm.' : 'Chưa có hóa đơn nào.'}
+            </p>
+            {!q && tab === 'all' && (
+              <Link to="/studio/invoices/new" className="btn btn--outline btn--sm">
+                Lập hóa đơn đầu tiên
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table invoice-table">
+              <thead>
+                <tr>
+                  <th>Hóa đơn</th>
+                  <th>Khách</th>
+                  <th>Ngày</th>
+                  <th className="num">Tổng</th>
+                  <th>Trạng thái</th>
+                  <th aria-label="Thao tác" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((i) => {
+                  const overdue =
+                    i.status === 'sent' &&
+                    !!i.dueAt &&
+                    now > 0 &&
+                    new Date(i.dueAt).getTime() < now;
+                  const open = () => navigate(`/studio/invoices/${i.id}`);
+                  return (
+                    <tr key={i.id} className="row-link" onClick={open}>
+                      <td>
+                        <Link
+                          to={`/studio/invoices/${i.id}`}
+                          className="invoice-no"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <Icon name={copied === i.id ? 'check' : 'link'} size={16} aria-hidden />
-                        </button>
-                      )}
-                      <Icon name="chevronRight" size={16} className="row-chevron" aria-hidden />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {data && (
-        <Pager page={page} pageSize={INVOICE_PAGE_SIZE} total={data.total} onPage={setPage} />
-      )}
+                          {i.invoiceNumber}
+                        </Link>
+                        <small className="cell-sub">
+                          {i.items.length} mục · {i.items[0]?.description ?? ''}
+                        </small>
+                      </td>
+                      <td>
+                        <div className="person-cell">
+                          <span className="avatar-initial" aria-hidden>
+                            {i.customerName.trim().charAt(0).toUpperCase()}
+                          </span>
+                          <div>
+                            {i.customerName}
+                            <small className="cell-sub">{i.customerEmail}</small>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="nowrap">
+                        {dateLabel(i)}
+                        {i.dueAt && i.status === 'sent' && (
+                          <small className={overdue ? 'cell-sub cell-sub--danger' : 'cell-sub'}>
+                            {overdue ? 'Quá hạn ' : 'Hạn '}
+                            {formatDate(i.dueAt)}
+                          </small>
+                        )}
+                      </td>
+                      <td className="num">
+                        <strong>{vnd(i.totalAmount)}</strong>
+                        {i.discountAmount > 0 && (
+                          <small className="cell-sub">Giảm {vnd(i.discountAmount)}</small>
+                        )}
+                      </td>
+                      <td>
+                        <span className="status-pill" data-status={i.status}>
+                          {INVOICE_LABEL[i.status]}
+                        </span>
+                      </td>
+                      <td className="row-actions">
+                        {i.status === 'sent' && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Sao chép link thanh toán"
+                            aria-label={`Sao chép link thanh toán ${i.invoiceNumber}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void copyLink(i);
+                            }}
+                          >
+                            <Icon name={copied === i.id ? 'check' : 'link'} size={16} aria-hidden />
+                          </button>
+                        )}
+                        <Icon name="chevronRight" size={16} className="row-chevron" aria-hidden />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {data && (
+          <Pager page={page} pageSize={INVOICE_PAGE_SIZE} total={data.total} onPage={setPage} />
+        )}
+      </div>
     </div>
   );
 }

@@ -1682,3 +1682,9 @@ a.user-chip:hover .user-chip__name {
 .notif-empty--error {
   color: var(--c-danger);
 }
+
+/* "Đang nhập…" (WebSocket) thay cho @slug dưới tên người đang chat */
+.messages-thread__person .messages-typing {
+  color: var(--c-primary);
+  font-style: italic;
+}

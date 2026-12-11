@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
-import { payoutsApi } from '../commerce/commerce-api';
 import { vnd } from '../commerce/labels';
-import type { PayoutSummary } from '../commerce/types';
 import { BarChart } from '../components/charts/BarChart';
 import { compact } from '../components/charts/chart-utils';
 import { StatPlaceholder, StatTile } from '../components/charts/StatTile';
@@ -23,7 +21,6 @@ type Period = (typeof PERIODS)[number];
 const loadSales = (d: number, s: AbortSignal) => summaryApi.sales(d, s);
 const loadArtworks = (d: number, s: AbortSignal) => summaryApi.artworks(d, s);
 const loadSocial = (d: number, s: AbortSignal) => summaryApi.social(d, s);
-const loadPayouts = (_d: number, s: AbortSignal) => payoutsApi.summary(s);
 
 const n = (v: number) => v.toLocaleString('vi-VN');
 const compactVnd = (v: number) => `${compact(v)} ₫`;
@@ -39,22 +36,13 @@ export function SummaryPage() {
   const sales = useStat<SellerSalesStats>(loadSales, days);
   const artworks = useStat<SellerArtworkSummary>(loadArtworks, days);
   const social = useStat<SellerSocialStats>(loadSocial, days);
-  const payouts = useStat<PayoutSummary>(loadPayouts, 0);
   const S = ok(sales);
   const A = ok(artworks);
   const F = ok(social);
-  const P = ok(payouts);
 
   const todos: { icon: IconName; label: string; detail?: string; to: string }[] = [];
   if (S && S.toShip > 0)
     todos.push({ icon: 'truck', label: `${n(S.toShip)} đơn chờ gửi hàng`, to: '/studio/orders' });
-  if (P && P.available.amount > 0)
-    todos.push({
-      icon: 'wallet',
-      label: 'Có tiền rút được',
-      detail: vnd(P.available.amount),
-      to: '/studio/payouts',
-    });
   if (A && A.counts.drafts > 0)
     todos.push({
       icon: 'inventory',

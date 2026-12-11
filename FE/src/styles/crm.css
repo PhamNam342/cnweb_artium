@@ -23,21 +23,22 @@
   gap: 6px;
 }
 
-/* ---------- Đầu trang (Figma "Section Title"): px16 py4, tiêu đề 20/24 đậm #1a1a1a ---------- */
+/* ---------- Đầu trang: cùng cỡ tiêu đề và lề với các trang Studio khác ---------- */
 .crm-head {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 4px 16px;
+  padding: 4px 0;
   min-height: 44px;
 }
 .crm-head__title {
   flex: 1;
   min-width: 0;
-  font-size: 20px;
+  font-size: var(--fs-24);
   font-weight: 600;
-  line-height: 24px;
-  color: #1a1a1a;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--c-dark);
 }
 .crm-head__actions {
   display: flex;
@@ -118,8 +119,8 @@
   border-radius: 24px;
   background: transparent;
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1;
   color: var(--c-black);
   white-space: nowrap;
@@ -153,7 +154,7 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 16px;
+  font-size: 14px;
   outline: none;
   color: var(--c-dark);
 }
@@ -233,7 +234,7 @@
 }
 .crm-scope {
   padding: 0 16px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-text-2);
 }
 
@@ -298,7 +299,7 @@
 }
 .crm-error-text {
   color: var(--c-danger);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 /* ---------- Bảng (Figma "Guest list") ---------- */
@@ -314,7 +315,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 24px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--c-black);
 }
 .crm-table__head {
@@ -341,7 +342,7 @@
 }
 .crm-table--contacts .crm-table__head,
 .crm-table--contacts .crm-table__row {
-  grid-template-columns: 20px 160px minmax(180px, 1.4fr) 90px minmax(0, 1fr) 48px 120px 130px;
+  grid-template-columns: 20px 170px minmax(180px, 1.4fr) 124px minmax(0, 1fr) 48px 130px 130px;
 }
 .crm-table--segments .crm-table__head,
 .crm-table--segments .crm-table__row {
@@ -415,7 +416,7 @@ a.crm-name:hover {
   text-decoration: none;
 }
 .crm-muted-note {
-  font-size: 11px;
+  font-size: 12px;
   color: #767676;
 }
 .crm-ellipsis {
@@ -464,7 +465,7 @@ a.crm-name:hover {
   border-radius: 3px;
   background: #00b85c;
   color: var(--c-white);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 .crm-status[data-tone='danger']::before {
@@ -513,7 +514,7 @@ a.crm-name:hover {
   border: 0.5px solid #e3e3e3;
   border-radius: 6px;
   background: var(--c-white);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
   color: #191414;
@@ -560,7 +561,7 @@ a.crm-name:hover {
 /* ---------- Trang chi tiết (dùng .ev-detail) ---------- */
 .crm-panel-note {
   margin: 0 16px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--c-text-2);
 }
 .crm-preview {
@@ -588,7 +589,7 @@ a.crm-name:hover {
   white-space: nowrap;
 }
 .event-artwork__meta {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: #767676;
 }
@@ -638,7 +639,7 @@ a.crm-name:hover {
   padding: 2px 8px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.9);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   color: #191414;
 }
@@ -682,7 +683,7 @@ a.crm-name:hover {
   color: #767676;
 }
 .crm-thumb__sub {
-  font-size: 11px;
+  font-size: 12px;
   color: #767676;
 }
 
@@ -705,7 +706,7 @@ a.crm-name:hover {
   border: 1px solid #e3e3e3;
 }
 .crm-facts span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.4px;
   text-transform: uppercase;
@@ -745,7 +746,7 @@ a.crm-name:hover {
   border: 0;
   background: none;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-text-2);
   cursor: pointer;
@@ -775,7 +776,7 @@ a.crm-name:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-text-2);
 }
 .crm-rules__foot {
@@ -789,7 +790,7 @@ a.crm-name:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--c-black);
 }
 
@@ -840,7 +841,7 @@ a.crm-name:hover {
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-black);
   outline: none;
@@ -1134,5 +1135,50 @@ a.crm-name:hover {
   }
   .crm-search {
     width: 240px;
+  }
+}
+
+/* Nhãn trạng thái dùng chung từ trang sự kiện — cùng cỡ chữ với Studio */
+.crm-page .ev-label {
+  font-size: 12px;
+}
+
+@media (max-width: 680px) {
+  .crm-head {
+    flex-wrap: wrap;
+  }
+  .crm-head__title {
+    flex-basis: 100%;
+  }
+  .crm-head__actions {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .crm-tabs {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .crm-tab {
+    padding: 12px 16px;
+    white-space: nowrap;
+  }
+  .crm-search {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  /* Bảng nhiều cột: cuộn ngang thay vì ép chữ chồng lên nhau */
+  .crm-table {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .crm-table__head,
+  .crm-table__row {
+    min-width: 560px;
+  }
+  .crm-table--campaigns .crm-table__head,
+  .crm-table--campaigns .crm-table__row {
+    min-width: 960px;
   }
 }

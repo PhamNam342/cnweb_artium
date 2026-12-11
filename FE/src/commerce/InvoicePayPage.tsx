@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../auth/auth-context';
 import { ApiError } from '../lib/api';
+import { BUYER_ONLY_NOTE, canBuy } from '../lib/roles';
 import { invoicesApi } from './commerce-api';
 import { InvoiceSheet } from './InvoicesPage';
 import { formatDateTime, INVOICE_LABEL, vnd } from './labels';
@@ -14,6 +16,7 @@ import type { PaymentNotice } from './VnpayReturnPage';
 export function InvoicePayPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const notice = (useLocation().state as { paymentNotice?: PaymentNotice } | null)?.paymentNotice;
   const [inv, setInv] = useState<PublicInvoice | null>(null);
@@ -101,16 +104,22 @@ export function InvoicePayPage() {
             <strong>Thanh toán {vnd(inv.totalAmount)}</strong>
             <p className="field__hint">Thanh toán an toàn qua cổng thanh toán của Artium.</p>
           </div>
-          <div className="pay-panel__actions">
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={busy}
-              onClick={() => void pay()}
-            >
-              {busy ? 'Đang mở cổng thanh toán…' : 'Thanh toán ngay'}
-            </button>
-          </div>
+          {canBuy(user) ? (
+            <div className="pay-panel__actions">
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={busy}
+                onClick={() => void pay()}
+              >
+                {busy ? 'Đang mở cổng thanh toán…' : 'Thanh toán ngay'}
+              </button>
+            </div>
+          ) : (
+            <p className="field__hint" role="note">
+              {BUYER_ONLY_NOTE}
+            </p>
+          )}
         </div>
       )}
       {inv.status === 'paid' && (

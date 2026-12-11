@@ -16,7 +16,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ArtworkResponse } from './artwork.mapper';
 import { AdminStatsQueryDto } from '../admin/admin-artworks.dto';
-import type { SellerArtworkSummary } from './artworks.service';
+import type { PlatformStats, SellerArtworkSummary } from './artworks.service';
 import { ArtworksService } from './artworks.service';
 import {
   ArtworkStatsQueryDto,
@@ -45,6 +45,13 @@ export class ArtworksController {
   @Get()
   list(@Query() q: PublicArtworkQueryDto): Promise<Page<ArtworkResponse>> {
     return this.artworks.listPublic(q);
+  }
+
+  /** Số liệu toàn sàn cho trang giới thiệu (landing): chỉ tính tác phẩm đang công khai. */
+  @Public()
+  @Get('stats/platform')
+  platformStats(): Promise<PlatformStats> {
+    return this.artworks.platformStats();
   }
 
   @Public()

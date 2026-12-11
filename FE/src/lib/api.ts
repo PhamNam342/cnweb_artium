@@ -55,6 +55,12 @@ export function setRefreshHandler(handler: RefreshHandler | null): void {
   refreshHandler = handler;
 }
 
+/** Làm mới access token ngay (vd. WebSocket bị đóng vì token hết hạn). Dùng chung lượt refresh đang chạy. */
+export async function refreshAccessToken(): Promise<boolean> {
+  if (!refreshHandler) return false;
+  return singleFlight('refresh-handler', refreshHandler);
+}
+
 interface RequestOptions {
   method?: string;
   body?: unknown;

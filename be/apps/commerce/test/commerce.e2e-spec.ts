@@ -249,7 +249,7 @@ describe('Commerce (e2e, thanh toán giả lập)', () => {
         .post('/api/cart/items')
         .set(t(sellerA))
         .send({ artworkId: own })
-        .expect(400);
+        .expect(403); // nghệ sĩ không mua được (tách bạch vai trò)
       for (const opts of [
         { status: 'draft' },
         { listing: 'display_only' },

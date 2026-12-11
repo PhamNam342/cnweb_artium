@@ -3,7 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
-import type { ServerResponse } from 'node:http';
+import { ServerResponse, type IncomingMessage } from 'node:http';
+import type { Socket } from 'node:net';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { GatewayModule } from './gateway.module';
 import { matchRoute, ROUTES } from './routes';
@@ -34,13 +35,21 @@ async function bootstrap() {
   );
 
   const proxy = createProxyMiddleware<Request, Response>({
-    router: (req) => targets[matchRoute(req.originalUrl)!.service],
+    // Yêu cầu nâng cấp WebSocket không qua express nên không có originalUrl.
+    router: (req) =>
+      targets[matchRoute(req.originalUrl ?? req.url ?? '')!.service],
     changeOrigin: true,
     xfwd: true,
+    ws: true,
     on: {
       error: (err, _req, res) => {
         logger.error(`Proxy lỗi: ${err.message}`);
-        const r = res as ServerResponse;
+        // Với kết nối WebSocket, res là Socket chứ không phải ServerResponse.
+        if (!(res instanceof ServerResponse)) {
+          res.destroy();
+          return;
+        }
+        const r = res;
         if (!r.headersSent) {
           r.writeHead(502, { 'Content-Type': 'application/json' });
           r.end(
@@ -64,6 +73,16 @@ async function bootstrap() {
   app.enableShutdownHooks();
   const port = config.get<number>('GATEWAY_PORT', 3000);
   await app.listen(port);
+  // WebSocket (tin nhắn / thông báo thời gian thực): chuyển nguyên kết nối sang service sở hữu.
+  app
+    .getHttpServer()
+    .on('upgrade', (req: IncomingMessage, socket: Socket, head: Buffer) => {
+      if (!matchRoute(req.url ?? '')) {
+        socket.destroy();
+        return;
+      }
+      proxy.upgrade(req as Request, socket, head);
+    });
   logger.log(`Gateway chạy tại http://localhost:${port}/api`);
   for (const r of ROUTES)
     logger.log(`  ${r.prefixes.join(', ')} -> ${targets[r.service]}`);

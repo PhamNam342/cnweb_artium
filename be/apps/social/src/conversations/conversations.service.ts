@@ -17,6 +17,7 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { NotificationTypes } from '../notifications/notification.entity';
+import { publishToConversation } from '../realtime/realtime-events';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ArtworkSummary } from '../summaries/artwork-summary.entity';
 import { UserSummary } from '../summaries/user-summary.entity';
@@ -570,6 +571,12 @@ export class ConversationsService {
           '1',
         );
         if (!rows[0]) throw new NotFoundException(MESSAGE_NOT_FOUND);
+        await publishToConversation(manager, conversationId, {
+          type: 'message.created',
+          conversationId,
+          messageId: message.id,
+          senderId: user.id,
+        });
         const recipients = await manager.query<
           { userId: string; mutedUntil: Date | null }[]
         >(
@@ -662,6 +669,11 @@ export class ConversationsService {
         '1',
       );
       if (!rowsAfter[0]) throw new NotFoundException(MESSAGE_NOT_FOUND);
+      await publishToConversation(manager, conversationId, {
+        type: 'message.updated',
+        conversationId,
+        messageId,
+      });
       return this.toMessageView(rowsAfter[0]);
     });
   }
@@ -688,6 +700,11 @@ export class ConversationsService {
         '1',
       );
       if (!rows[0]) throw new NotFoundException(MESSAGE_NOT_FOUND);
+      await publishToConversation(manager, conversationId, {
+        type: 'message.deleted',
+        conversationId,
+        messageId,
+      });
       return this.toMessageView(rows[0]);
     });
   }
@@ -735,6 +752,13 @@ export class ConversationsService {
            WHERE conversation_id = $1 AND user_id = $2`,
           [conversationId, user.id, messageId, target.createdAt],
         );
+        // Người kia thấy "đã xem"; các tab khác của chính mình cập nhật số chưa đọc.
+        await publishToConversation(manager, conversationId, {
+          type: 'conversation.read',
+          conversationId,
+          userId: user.id,
+          messageId,
+        });
       }
     });
     return { messageId, unreadCount: (await this.unreadCount(user)).count };

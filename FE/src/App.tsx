@@ -22,7 +22,6 @@ import { CheckoutPage } from './commerce/CheckoutPage';
 import { MockInvoicePaymentPage, MockPaymentPage } from './commerce/MockPaymentPage';
 import { InvoiceEditorPage, InvoicesPage } from './commerce/InvoicesPage';
 import { InvoicePayPage } from './commerce/InvoicePayPage';
-import { PayoutsPage } from './commerce/PayoutsPage';
 import { PromotionsPage } from './commerce/PromotionsPage';
 import { AdminPage, RequireAdmin } from './admin/AdminPage';
 import { AdminUserPage } from './admin/AdminUserPage';
@@ -30,7 +29,13 @@ import { VnpayReturnPage } from './commerce/VnpayReturnPage';
 import { OrderDetailPage } from './commerce/OrderDetailPage';
 import { OrdersPage } from './commerce/OrdersPage';
 import { SellerOrdersPage } from './commerce/SellerOrdersPage';
-import { AppLayout, RequireSeller, SiteLayout, StudioLayout } from './studio/StudioLayout';
+import {
+  AppLayout,
+  RequireBuyer,
+  RequireSeller,
+  SiteLayout,
+  StudioLayout,
+} from './studio/StudioLayout';
 import { SummaryPage } from './studio/SummaryPage';
 import { PublicSitePage } from './site/PublicSitePage';
 import { SiteEditorPage } from './site/SiteEditorPage';
@@ -112,6 +117,15 @@ function ArtworkRoute() {
   return <ArtworkPage key={id} />;
 }
 
+/** Trang mua hàng: cần đăng nhập + tài khoản nhà sưu tầm. */
+const buyer = (page: ReactNode) => (
+  <RequireAuth>
+    <RequireBuyer>
+      <AppLayout>{page}</AppLayout>
+    </RequireBuyer>
+  </RequireAuth>
+);
+
 /** Trang quản lý của nghệ sĩ: cần đăng nhập + tài khoản seller. */
 const studio = (page: ReactNode) => (
   <RequireAuth>
@@ -168,10 +182,10 @@ export default function App() {
       <Route path="/events/:id" element={signedIn(<EventRoute />)} />
       <Route path="/events/:id/guests" element={signedIn(<EventGuestsPage />)} />
       <Route path="/events/rsvp/:token" element={<EventRsvpPage />} />
-      <Route path="/cart" element={signedIn(<CartPage />)} />
-      <Route path="/checkout" element={signedIn(<CheckoutPage />)} />
-      <Route path="/orders" element={signedIn(<OrdersPage />)} />
-      <Route path="/orders/:id" element={signedIn(<OrderDetailPage />)} />
+      <Route path="/cart" element={buyer(<CartPage />)} />
+      <Route path="/checkout" element={buyer(<CheckoutPage />)} />
+      <Route path="/orders" element={buyer(<OrdersPage />)} />
+      <Route path="/orders/:id" element={buyer(<OrderDetailPage />)} />
       <Route
         path="/payments/mock/:orderId"
         element={
@@ -195,7 +209,6 @@ export default function App() {
       <Route path="/studio/invoices/new" element={studio(<InvoiceEditorPage key="new" />)} />
       <Route path="/studio/invoices/:id" element={studio(<InvoiceEditRoute />)} />
       <Route path="/studio/promotions" element={studio(<PromotionsPage />)} />
-      <Route path="/studio/payouts" element={studio(<PayoutsPage />)} />
       <Route path="/studio/contacts" element={studio(<ContactsPage />)} />
       <Route path="/studio/campaigns" element={studio(<CampaignsPage />)} />
       <Route path="/studio/campaigns/:id" element={studio(<CampaignRoute />)} />
