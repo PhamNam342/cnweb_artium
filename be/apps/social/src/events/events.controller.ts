@@ -22,6 +22,15 @@ import {
   SaveEventDto,
   SetEventArtworksDto,
 } from './dto/event.dto';
+import { InvitesQueryDto, RsvpDto, SendInvitesDto } from './dto/invite.dto';
+import {
+  EmailPreview,
+  EventInvitesService,
+  InvitationView,
+  InvitesPage,
+  InviteView,
+  SendInvitesResult,
+} from './event-invites.service';
 import type { EventStatus } from './entities/event.entity';
 import type {
   EventDetailView,
@@ -39,7 +48,10 @@ const ORGANIZER = [UserRole.Seller, UserRole.Admin];
 @ApiBearerAuth()
 @Controller('events')
 export class EventsController {
-  constructor(private readonly events: EventsService) {}
+  constructor(
+    private readonly events: EventsService,
+    private readonly invites: EventInvitesService,
+  ) {}
 
   /** Sự kiện công khai đã đăng: ?when=upcoming (mặc định) | past, lọc type / organizerId / q. */
   @Public()
@@ -84,6 +96,26 @@ export class EventsController {
     return this.events.create(user, dto);
   }
 
+  /* ---------------- Lời mời: người được mời (link trong email) ---------------- */
+
+  /** Mở lời mời bằng token trong link email (không cần đăng nhập). */
+  @Public()
+  @Get('invites/:token')
+  invitation(@Param('token') token: string): Promise<InvitationView> {
+    return this.invites.invitation(token);
+  }
+
+  /** Phản hồi lời mời: going (tạo đăng ký) / maybe / not_going. */
+  @Public()
+  @Post('invites/:token/rsvp')
+  @HttpCode(200)
+  rsvp(
+    @Param('token') token: string,
+    @Body() dto: RsvpDto,
+  ): Promise<InvitationView> {
+    return this.invites.rsvp(token, dto);
+  }
+
   @Public()
   @Get(':id')
   detail(
@@ -126,11 +158,14 @@ export class EventsController {
   @Roles(...ORGANIZER)
   @Post(':id/cancel')
   @HttpCode(200)
-  cancel(
+  async cancel(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<EventDetailView> {
-    return this.events.cancel(user, id);
+    const view = await this.events.cancel(user, id);
+    // Email báo hủy cho người được mời / khách đăng ký bằng email (sau khi đã lưu hủy).
+    await this.invites.notifyCancelled(id);
+    return view;
   }
 
   @Roles(...ORGANIZER)
@@ -144,6 +179,63 @@ export class EventsController {
   }
 
   /** Danh sách đăng ký (chỉ người tổ chức) + thống kê. */
+  /* ---------------- Lời mời: người tổ chức ---------------- */
+
+  /** Gửi lời mời qua email (sự kiện đã đăng, chưa kết thúc). Email đã mời => bỏ qua. */
+  @Roles(...ORGANIZER)
+  @Post(':id/invites')
+  @HttpCode(200)
+  sendInvites(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SendInvitesDto,
+  ): Promise<SendInvitesResult> {
+    return this.invites.send(user, id, dto);
+  }
+
+  /** Danh sách đã mời ("Guest list / invited") + thống kê theo phản hồi. */
+  @Roles(...ORGANIZER)
+  @Get(':id/invites')
+  listInvites(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() q: InvitesQueryDto,
+  ): Promise<InvitesPage> {
+    return this.invites.list(user, id, q);
+  }
+
+  /** Xem trước email mời. */
+  @Roles(...ORGANIZER)
+  @Get(':id/invite-preview')
+  invitePreview(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<EmailPreview> {
+    return this.invites.preview(user, id);
+  }
+
+  @Roles(...ORGANIZER)
+  @Post(':id/invites/:inviteId/resend')
+  @HttpCode(200)
+  resendInvite(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('inviteId', ParseUUIDPipe) inviteId: string,
+  ): Promise<InviteView> {
+    return this.invites.resend(user, id, inviteId);
+  }
+
+  @Roles(...ORGANIZER)
+  @Delete(':id/invites/:inviteId')
+  @HttpCode(204)
+  revokeInvite(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('inviteId', ParseUUIDPipe) inviteId: string,
+  ): Promise<void> {
+    return this.invites.revoke(user, id, inviteId);
+  }
+
   @Roles(...ORGANIZER)
   @Get(':id/registrations')
   registrations(

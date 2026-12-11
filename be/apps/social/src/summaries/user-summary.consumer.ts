@@ -76,14 +76,15 @@ export class UserSummaryConsumer implements OnApplicationBootstrap {
     }
     const p = e.payload as UserRegisteredPayload | UserUpdatedPayload;
     await m.query(
-      `INSERT INTO user_summaries (user_id, full_name, avatar_url, seller_slug, updated_at)
-       VALUES ($1, $2, $3, NULL, $4)
+      `INSERT INTO user_summaries (user_id, full_name, avatar_url, email, seller_slug, updated_at)
+       VALUES ($1, $2, $3, lower($4), NULL, $5)
        ON CONFLICT (user_id) DO UPDATE SET
          full_name = EXCLUDED.full_name,
          avatar_url = EXCLUDED.avatar_url,
+         email = EXCLUDED.email,
          updated_at = EXCLUDED.updated_at
        WHERE user_summaries.updated_at <= EXCLUDED.updated_at`,
-      [p.userId, p.fullName, p.avatarUrl, e.occurredAt],
+      [p.userId, p.fullName, p.avatarUrl, p.email, e.occurredAt],
     );
   }
 }

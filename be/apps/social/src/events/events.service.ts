@@ -95,6 +95,8 @@ export interface EventDetailView extends EventSummaryView {
   artworks: EventArtworkView[];
   myRegistration: MyRegistrationView | null;
   isOrganizer: boolean;
+  /** Figma "Guests": Tham dự (lượt đăng ký giữ chỗ) / Có thể (phản hồi lời mời) / Đã mời. */
+  guestStats: { going: number; maybe: number; invited: number };
 }
 
 export interface RegistrationView {
@@ -501,6 +503,17 @@ export class EventsService {
       () =>
         isOrganizer || myRegistration?.status === RegistrationStatus.Registered,
     );
+    const [stats] = await this.ds.query<
+      { going: number; maybe: number; invited: number }[]
+    >(
+      `SELECT
+         (SELECT count(*)::int FROM event_registrations
+           WHERE event_id = $1 AND status = 'registered') AS going,
+         (SELECT count(*)::int FROM event_invites
+           WHERE event_id = $1 AND rsvp = 'maybe') AS maybe,
+         (SELECT count(*)::int FROM event_invites WHERE event_id = $1) AS invited`,
+      [ev.id],
+    );
     return {
       ...summary,
       description: ev.description,
@@ -514,6 +527,7 @@ export class EventsService {
       })),
       myRegistration,
       isOrganizer,
+      guestStats: stats,
     };
   }
 
@@ -691,10 +705,8 @@ export class EventsService {
    * Đôn người trong danh sách chờ theo thứ tự đăng ký, ai vừa đủ chỗ thì vào
    * (người cần nhiều chỗ chưa vừa không chặn người sau cần ít chỗ hơn).
    */
-  private async promote(
-    m: EntityManager,
-    ev: Event,
-  ): Promise<EventRegistration[]> {
+  /** @internal dùng chung với EventInvitesService. */
+  async promote(m: EntityManager, ev: Event): Promise<EventRegistration[]> {
     if (ev.status !== EventStatus.Published) return [];
     const waiting = await m.getRepository(EventRegistration).find({
       where: { eventId: ev.id, status: RegistrationStatus.Waitlisted },
@@ -730,7 +742,8 @@ export class EventsService {
     return promoted;
   }
 
-  private assertOpen(ev: Event): void {
+  /** @internal dùng chung với EventInvitesService. */
+  assertOpen(ev: Event): void {
     if (ev.status === EventStatus.Cancelled) {
       throw new BadRequestException('Sự kiện đã bị hủy');
     }
@@ -741,7 +754,8 @@ export class EventsService {
   }
 
   /** Sự kiện đã đăng (hoặc đã hủy), khóa dòng để đổi số chỗ. Bản nháp => 404. */
-  private async visibleForUpdate(m: EntityManager, id: string): Promise<Event> {
+  /** @internal dùng chung với EventInvitesService. */
+  async visibleForUpdate(m: EntityManager, id: string): Promise<Event> {
     const ev = await m.getRepository(Event).findOne({
       where: { id },
       lock: { mode: 'pessimistic_write' },
@@ -753,7 +767,8 @@ export class EventsService {
   }
 
   /** Sự kiện của chính người gọi; của người khác => 404 (không lộ là có tồn tại). */
-  private async own(
+  /** @internal dùng chung với EventInvitesService. */
+  async own(
     m: EntityManager,
     user: AuthUser,
     id: string,
@@ -841,6 +856,11 @@ export class EventsService {
     if (publicId) await this.cloudinary.destroy([publicId], 'image');
   }
 
+  /** @internal Trạng thái đăng ký (dùng cho trang phản hồi lời mời). */
+  registrationView(reg: EventRegistration): Promise<MyRegistrationView> {
+    return this.myView(this.ds.manager, reg);
+  }
+
   private async myView(
     m: EntityManager,
     r: EventRegistration,
@@ -922,7 +942,8 @@ export class EventsService {
     });
   }
 
-  private async people(ids: string[]): Promise<Map<string, UserSummary>> {
+  /** @internal dùng chung với EventInvitesService. */
+  async people(ids: string[]): Promise<Map<string, UserSummary>> {
     if (!ids.length) return new Map();
     const rows = await this.ds
       .getRepository(UserSummary)
@@ -930,7 +951,8 @@ export class EventsService {
     return new Map(rows.map((u) => [u.userId, u]));
   }
 
-  private person(id: string, people: Map<string, UserSummary>): EventPerson {
+  /** @internal dùng chung với EventInvitesService. */
+  person(id: string, people: Map<string, UserSummary>): EventPerson {
     const u = people.get(id);
     return {
       id,

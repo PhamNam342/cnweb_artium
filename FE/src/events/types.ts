@@ -63,6 +63,53 @@ export interface EventDetail extends EventSummary {
   artworks: EventArtwork[];
   myRegistration: MyRegistration | null;
   isOrganizer: boolean;
+  /** Figma "Guests": Going / Maybe / Invited. */
+  guestStats: { going: number; maybe: number; invited: number };
+}
+
+export type InviteRsvp = 'pending' | 'going' | 'maybe' | 'not_going';
+export type InviteDelivery = 'pending' | 'sent' | 'failed';
+
+/** Một người đã mời (Figma "Guest list / invited"). */
+export interface EventInvite {
+  id: string;
+  email: string;
+  name: string | null;
+  /** Tài khoản Artium cùng email ("Trên Artium?"). */
+  user: EventPerson | null;
+  rsvp: InviteRsvp;
+  delivery: InviteDelivery;
+  deliveryError: string | null;
+  invitedAt: string;
+  lastSentAt: string | null;
+  respondedAt: string | null;
+}
+
+export interface InviteStats {
+  invited: number;
+  pending: number;
+  going: number;
+  maybe: number;
+  notGoing: number;
+  failed: number;
+}
+
+export interface InviteRecipient {
+  email: string;
+  name?: string | null;
+}
+
+/** Trang phản hồi lời mời (mở từ link email, không cần đăng nhập). */
+export interface Invitation {
+  event: EventDetail;
+  invite: {
+    email: string;
+    name: string | null;
+    rsvp: InviteRsvp;
+    respondedAt: string | null;
+    onArtium: boolean;
+  };
+  registration: MyRegistration | null;
 }
 
 export interface Registration {

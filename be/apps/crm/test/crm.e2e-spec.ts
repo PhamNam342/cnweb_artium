@@ -919,6 +919,24 @@ describe('CRM (e2e)', () => {
         .set(t(lan))
         .send({ segmentIds: [foreign.id] })
         .expect(400);
+
+      // Đổi lựa chọn trong modal mời thành danh sách email (dùng cho mời vào sự kiện)
+      const resolve = (body: Record<string, unknown>, u = lan) =>
+        http().post('/api/crm/audience/resolve').set(t(u)).send(body);
+      const bySeg = (await resolve({ segmentIds: [seg.id] }).expect(200))
+        .body as { total: number; recipients: { email: string }[] };
+      expect(bySeg.total).toBe(2);
+      expect(bySeg.recipients.map((x) => x.email)).toContain(chi.email);
+      const everyone = (await resolve({ allContacts: true }).expect(200))
+        .body as { total: number; recipients: { email: string }[] };
+      expect(everyone.recipients.map((x) => x.email)).not.toContain(an.email);
+      expect(everyone.total).toBe(all.invitees.length);
+      expect((await resolve({}).expect(200)).body).toEqual({
+        recipients: [],
+        total: 0,
+      });
+      await resolve({ segmentIds: [foreign.id] }).expect(400);
+      await resolve({ contactIds: [b.id] }, minh).expect(400);
     });
 
     it('đổi link => link cũ hết hiệu lực; thu hồi => không xem được', async () => {

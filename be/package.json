@@ -100,7 +100,7 @@
       "<rootDir>/libs/"
     ],
     "moduleNameMapper": {
-      "^@app/(common|database|messaging|contracts|storage)(|/.*)$": "<rootDir>/libs/$1/src$2"
+      "^@app/(common|database|messaging|contracts|storage|mail)(|/.*)$": "<rootDir>/libs/$1/src$2"
     }
   },
   "overrides": {

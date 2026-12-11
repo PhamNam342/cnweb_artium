@@ -5,7 +5,12 @@ import type {
   EventInput,
   EventStatus,
   EventSummary,
+  EventInvite,
   EventType,
+  Invitation,
+  InviteRecipient,
+  InviteRsvp,
+  InviteStats,
   MyRegistration,
   Page,
   Registration,
@@ -72,6 +77,35 @@ export const eventsApi = {
       signal,
       query: { status, page: String(page), pageSize: '50' },
     }),
+  /** Gửi lời mời (server bỏ qua người đã mời; ≤ 500 / lần). */
+  sendInvites: (id: string, recipients: InviteRecipient[], message?: string | null) =>
+    api<{ invited: number; skipped: number; failed: number }>(`/events/${id}/invites`, {
+      body: { recipients, ...(message ? { message } : {}) },
+    }),
+  invites: (
+    id: string,
+    q: { rsvp?: InviteRsvp; q?: string; page?: number },
+    signal?: AbortSignal,
+  ) =>
+    api<Page<EventInvite> & { stats: InviteStats }>(`/events/${id}/invites`, {
+      signal,
+      query: { rsvp: q.rsvp, q: q.q || undefined, page: String(q.page ?? 1), pageSize: '50' },
+    }),
+  invitePreview: (id: string, signal?: AbortSignal) =>
+    api<{ subject: string; html: string }>(`/events/${id}/invite-preview`, { signal }),
+  resendInvite: (id: string, inviteId: string) =>
+    api<EventInvite>(`/events/${id}/invites/${inviteId}/resend`, { method: 'POST' }),
+  revokeInvite: (id: string, inviteId: string) =>
+    api<void>(`/events/${id}/invites/${inviteId}`, { method: 'DELETE' }),
+
+  /* Người được mời (link trong email) */
+  invitation: (token: string, signal?: AbortSignal) =>
+    api<Invitation>(`/events/invites/${encodeURIComponent(token)}`, { signal }),
+  rsvp: (token: string, response: Exclude<InviteRsvp, 'pending'>, guestCount?: number) =>
+    api<Invitation>(`/events/invites/${encodeURIComponent(token)}/rsvp`, {
+      body: { response, ...(guestCount ? { guestCount } : {}) },
+    }),
+
   /** Ticket không có maxBytes: FE tự giới hạn (COVER_MAX_BYTES). */
   uploadTicket: () =>
     api<Omit<UploadTicket, 'maxBytes'>>('/events/upload-ticket', { method: 'POST' }),

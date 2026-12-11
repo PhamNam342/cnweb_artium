@@ -10,9 +10,10 @@ import { resolveNotificationPath } from '../social/notifications/notification-ro
 import type { NotificationItem } from '../social/types';
 import { EventDetailPage } from './EventDetailPage';
 import { EventGuestsPage } from './EventGuestsPage';
+import { EventRsvpPage } from './EventRsvpPage';
 import { EventsPage } from './EventsPage';
 import { formatRange, formatShort } from './labels';
-import type { EventDetail, EventSummary } from './types';
+import type { EventDetail, EventInvite, EventSummary, Invitation } from './types';
 
 const m = vi.hoisted(() => ({
   mine: vi.fn(),
@@ -27,9 +28,22 @@ const m = vi.hoisted(() => ({
   create: vi.fn(),
   publish: vi.fn(),
   registrations: vi.fn(),
+  invites: vi.fn(),
+  sendInvites: vi.fn(),
+  invitePreview: vi.fn(),
+  resendInvite: vi.fn(),
+  revokeInvite: vi.fn(),
+  invitation: vi.fn(),
+  rsvp: vi.fn(),
+}));
+const crm = vi.hoisted(() => ({
+  contacts: vi.fn(),
+  segments: vi.fn(),
+  resolveAudience: vi.fn(),
 }));
 
 vi.mock('./events-api', () => ({ eventsApi: m }));
+vi.mock('../crm/crm-api', () => ({ crmApi: crm }));
 
 afterEach(() => vi.clearAllMocks());
 
@@ -85,7 +99,13 @@ const detail = (over: Partial<EventDetail> = {}): EventDetail => ({
   artworks: [{ id: 'w1', title: 'Sen hồng', coverImageUrl: null, isFeatured: true }],
   myRegistration: null,
   isOrganizer: false,
+  guestStats: { going: 5, maybe: 2, invited: 9 },
   ...over,
+});
+
+const noInvites = () => ({
+  ...page([]),
+  stats: { invited: 0, pending: 0, going: 0, maybe: 0, notGoing: 0, failed: 0 },
 });
 
 const page = <T,>(items: T[]) => ({
@@ -378,6 +398,7 @@ describe('Danh sách khách', () => {
         stats,
       }),
     );
+    m.invites.mockResolvedValue(noInvites());
     renderAt(<EventGuestsPage />, '/events/:id/guests', '/events/e1/guests', 'seller');
     expect(await screen.findByRole('tab', { name: 'Tham dự (3)' })).toHaveAttribute(
       'aria-selected',
@@ -389,6 +410,207 @@ describe('Danh sách khách', () => {
     const row = (await screen.findByText('Trần Bình')).closest('[role="row"]')!;
     expect(within(row as HTMLElement).getByText('#1')).toBeInTheDocument();
     expect(m.registrations).toHaveBeenLastCalledWith('e1', 'waitlisted', 1, expect.anything());
+  });
+});
+
+describe('Mời vào sự kiện', () => {
+  const inv = (over: Partial<EventInvite>): EventInvite => ({
+    id: 'i1',
+    email: 'an@khach.vn',
+    name: 'Lê An',
+    user: { id: 'u2', fullName: 'Lê An', avatarUrl: null, sellerSlug: null },
+    rsvp: 'going',
+    delivery: 'sent',
+    deliveryError: null,
+    invitedAt: '2026-12-01T00:00:00.000Z',
+    lastSentAt: '2026-12-01T00:00:00.000Z',
+    respondedAt: null,
+    ...over,
+  });
+
+  it('chi tiết: ô Khách theo Figma (Tham dự / Có thể / Đã mời)', async () => {
+    m.get.mockResolvedValue(detail());
+    renderAt(<EventDetailPage />, '/events/:id', '/events/e1');
+    expect(await screen.findByText('Có thể')).toBeInTheDocument();
+    expect(screen.getByText('9')).toBeInTheDocument();
+    expect(screen.getByText('Đã mời')).toBeInTheDocument();
+    // Người xem không có nút Mời
+    expect(screen.queryByRole('button', { name: 'Mời' })).not.toBeInTheDocument();
+  });
+
+  it('người tổ chức: Mời → chọn khách trong danh bạ + nhập email → gửi lời mời', async () => {
+    m.get.mockResolvedValue(detail({ isOrganizer: true }));
+    crm.contacts.mockResolvedValue({
+      ...page([
+        {
+          id: 'c1',
+          email: 'binh@khach.vn',
+          fullName: 'Trần Bình',
+          status: 'active',
+        },
+      ]),
+      total: 1,
+    });
+    crm.segments.mockResolvedValue([]);
+    crm.resolveAudience.mockResolvedValue({
+      recipients: [{ contactId: 'c1', email: 'binh@khach.vn', name: 'Trần Bình' }],
+      total: 1,
+    });
+    m.sendInvites.mockResolvedValue({ invited: 2, skipped: 0, failed: 0 });
+    renderAt(<EventDetailPage />, '/events/:id', '/events/e1', 'seller');
+    await userEvent.click(await screen.findByRole('button', { name: 'Mời' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mời khách tham dự' });
+    const box = within(dialog).getByRole('searchbox', { name: 'Tìm khách' });
+    await userEvent.click(box);
+    await userEvent.click(await within(dialog).findByText('Trần Bình'));
+    await userEvent.type(box, 'moi@khach.vn');
+    await userEvent.click(await within(dialog).findByText('Thêm “moi@khach.vn”'));
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Tổng người nhận: 2 khách');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Gửi' }));
+    await waitFor(() =>
+      expect(m.sendInvites).toHaveBeenCalledWith('e1', [
+        { email: 'binh@khach.vn', name: 'Trần Bình' },
+        { email: 'moi@khach.vn' },
+      ]),
+    );
+    expect(crm.resolveAudience).toHaveBeenCalledWith({ contactIds: ['c1'], segmentIds: [] });
+    expect(await screen.findByText('Đã gửi 2 lời mời.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('danh sách khách: tab Đã mời hiện Trên Artium? và phản hồi; gửi lại / thu hồi', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    m.get.mockResolvedValue(detail({ isOrganizer: true }));
+    m.registrations.mockResolvedValue({
+      ...page([]),
+      stats: { seats: 0, registered: 0, waitlisted: 0, cancelled: 0 },
+    });
+    m.invites.mockResolvedValue({
+      ...page([
+        inv({}),
+        inv({ id: 'i2', email: 'x@khach.vn', name: null, user: null, rsvp: 'pending' }),
+        inv({
+          id: 'i3',
+          email: 'loi@khach.vn',
+          name: 'Lỗi',
+          user: null,
+          rsvp: 'pending',
+          delivery: 'failed',
+        }),
+        inv({ id: 'i4', email: 'maybe@khach.vn', name: 'Mai', rsvp: 'maybe' }),
+      ]),
+      stats: { invited: 4, pending: 2, going: 1, maybe: 1, notGoing: 0, failed: 1 },
+    });
+    m.resendInvite.mockResolvedValue(inv({ id: 'i3' }));
+    m.revokeInvite.mockResolvedValue(undefined);
+    renderAt(<EventGuestsPage />, '/events/:id/guests', '/events/e1/guests', 'seller');
+    expect(await screen.findByRole('tab', { name: 'Có thể (1)' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Đã mời (4)' }));
+    const table = await screen.findByRole('table', { name: 'Danh sách đã mời' });
+    const row = (email: string) =>
+      within(table).getAllByText(email)[0].closest('[role="row"]') as HTMLElement;
+    expect(within(row('an@khach.vn')).getByText('Có')).toBeInTheDocument();
+    expect(within(row('an@khach.vn')).getByText('Tham dự')).toBeInTheDocument();
+    expect(within(row('x@khach.vn')).getByText('Không')).toBeInTheDocument();
+    expect(within(row('x@khach.vn')).getByText('Đã gửi email')).toBeInTheDocument();
+    expect(within(row('loi@khach.vn')).getByText('Không gửi được')).toBeInTheDocument();
+    expect(within(row('maybe@khach.vn')).getByText('Có thể')).toBeInTheDocument();
+
+    await userEvent.click(
+      within(row('loi@khach.vn')).getByRole('button', { name: 'Tùy chọn lời mời loi@khach.vn' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: /Gửi lại email/ }));
+    await waitFor(() => expect(m.resendInvite).toHaveBeenCalledWith('e1', 'i3'));
+    expect(await screen.findByText('Đã gửi lại lời mời tới loi@khach.vn.')).toBeInTheDocument();
+
+    await userEvent.click(
+      within(row('x@khach.vn')).getByRole('button', { name: 'Tùy chọn lời mời x@khach.vn' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: /Thu hồi/ }));
+    await waitFor(() => expect(m.revokeInvite).toHaveBeenCalledWith('e1', 'i2'));
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Có thể (1)' }));
+    await waitFor(() =>
+      expect(m.invites).toHaveBeenLastCalledWith('e1', { rsvp: 'maybe', q: '' }, expect.anything()),
+    );
+  });
+
+  const invitation = (over: Partial<Invitation> = {}): Invitation => ({
+    event: detail(),
+    invite: {
+      email: 'an@khach.vn',
+      name: 'Lê An',
+      rsvp: 'pending',
+      respondedAt: null,
+      onArtium: false,
+    },
+    registration: null,
+    ...over,
+  });
+  const renderAnon = (ui: ReactNode, path: string, initial: string) =>
+    render(
+      <AuthContext.Provider
+        value={{ user: null, status: 'anonymous' } as unknown as AuthContextValue}
+      >
+        <MemoryRouter initialEntries={[initial]}>
+          <Routes>
+            <Route path={path} element={ui} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+
+  it('trang phản hồi (không cần đăng nhập): chọn số người rồi Tham dự', async () => {
+    m.invitation.mockResolvedValue(invitation());
+    m.rsvp.mockResolvedValue(
+      invitation({
+        invite: {
+          email: 'an@khach.vn',
+          name: 'Lê An',
+          rsvp: 'going',
+          respondedAt: '2026-12-02T00:00:00.000Z',
+          onArtium: false,
+        },
+        registration: {
+          id: 'r1',
+          status: 'registered',
+          guestCount: 1,
+          waitlistPosition: null,
+          checkedInAt: null,
+          createdAt: '2026-12-02T00:00:00.000Z',
+        },
+      }),
+    );
+    renderAnon(<EventRsvpPage />, '/events/rsvp/:token', '/events/rsvp/tok123');
+    expect(await screen.findByText(/Nguyễn Thị Lan mời bạn tham dự/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Workshop vẽ lụa' })).toBeInTheDocument();
+    expect(m.invitation).toHaveBeenCalledWith('tok123', expect.anything());
+    await userEvent.selectOptions(screen.getByLabelText('Phản hồi'), 'going');
+    await waitFor(() => expect(m.rsvp).toHaveBeenCalledWith('tok123', 'going', 1));
+    expect(await screen.findByText(/Bạn đã có chỗ · 1/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Thêm vào Google Calendar' })).toBeInTheDocument();
+  });
+
+  it('trang phản hồi: hết chỗ báo vào danh sách chờ; sự kiện hủy khóa phản hồi; link cũ báo hết hiệu lực', async () => {
+    m.invitation.mockResolvedValueOnce(
+      invitation({ event: detail({ seatsLeft: 1, registeredCount: 7 }) }),
+    );
+    const { unmount } = renderAnon(<EventRsvpPage />, '/events/rsvp/:token', '/events/rsvp/t1');
+    await userEvent.selectOptions(await screen.findByLabelText('Số người tham dự'), '2');
+    expect(screen.getByText(/Không đủ chỗ cho 2 người/)).toBeInTheDocument();
+    unmount();
+
+    m.invitation.mockResolvedValueOnce(
+      invitation({ event: detail({ status: 'cancelled', registrationOpen: false }) }),
+    );
+    const second = renderAnon(<EventRsvpPage />, '/events/rsvp/:token', '/events/rsvp/t2');
+    expect(await screen.findByText('Sự kiện đã bị hủy.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Phản hồi')).not.toBeInTheDocument();
+    second.unmount();
+
+    m.invitation.mockRejectedValueOnce(new ApiError(404, 'Không có'));
+    renderAnon(<EventRsvpPage />, '/events/rsvp/:token', '/events/rsvp/t3');
+    expect(await screen.findByText('Lời mời không còn hiệu lực')).toBeInTheDocument();
   });
 });
 
