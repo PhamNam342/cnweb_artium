@@ -125,6 +125,16 @@ export const crmApi = {
     ),
   invitePreview: (id: string, signal?: AbortSignal) =>
     api<{ subject: string; html: string }>(`/crm/private-views/${id}/invite-preview`, { signal }),
+  /** Khách / nhóm / tất cả khách => danh sách email (để mời vào sự kiện). */
+  resolveAudience: (body: {
+    contactIds?: string[];
+    segmentIds?: string[];
+    allContacts?: boolean;
+  }) =>
+    api<{ recipients: { contactId: string; email: string; name: string | null }[]; total: number }>(
+      '/crm/audience/resolve',
+      { body },
+    ),
   removeInvitee: (id: string, inviteeId: string) =>
     api<void>(`/crm/private-views/${id}/invitees/${inviteeId}`, { method: 'DELETE' }),
 

@@ -9,6 +9,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'node:path';
+import { AudienceController } from './audience/audience.controller';
+import { AudienceService } from './audience/audience.service';
 import { CampaignWorker } from './campaigns/campaign-worker';
 import {
   CampaignRecipient,
@@ -73,6 +75,7 @@ import { CrmEventsConsumer } from './sync/crm-events.consumer';
   ],
   controllers: [
     ContactsController,
+    AudienceController,
     SegmentsController,
     CampaignsController,
     TrackingController,
@@ -83,6 +86,7 @@ import { CrmEventsConsumer } from './sync/crm-events.consumer';
     CrmLinks,
     CrmMailService,
     ContactsService,
+    AudienceService,
     SegmentsService,
     CampaignsService,
     CampaignWorker,

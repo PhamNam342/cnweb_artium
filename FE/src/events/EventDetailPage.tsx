@@ -4,6 +4,8 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
 import { EventFormModal } from './EventFormModal';
+import { calendarUrl, inviteNotice } from './event-utils';
+import { EventInviteModal } from './EventInviteModal';
 import { ArtworkPickerModal, EventMenu, GuestsButton, ShareButton } from './EventManage';
 import { eventsApi } from './events-api';
 import {
@@ -14,22 +16,6 @@ import {
   MAX_GUESTS,
 } from './labels';
 import type { EventDetail } from './types';
-
-/** Link "Thêm vào Google Calendar" (giờ UTC dạng 20261215T110000Z). */
-function calendarUrl(e: EventDetail): string {
-  const t = (iso: string) => iso.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: e.title,
-    dates: `${t(e.startsAt)}/${t(e.endsAt)}`,
-    details: `${window.location.origin}/events/${e.id}`,
-    location:
-      e.location.mode === 'online'
-        ? 'Online'
-        : [e.location.venue, e.location.address].filter(Boolean).join(', '),
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
 
 /** Nhãn trạng thái (Figma "ONGOING" viền xanh lá có chấm). */
 function statusLabel(e: EventDetail): { text: string; tone: string } {
@@ -49,6 +35,8 @@ export function EventDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -78,11 +66,6 @@ export function EventDetailPage() {
   if (!event) return <p className="field__hint">Đang tải…</p>;
 
   const e = event;
-  const status = statusLabel(e);
-  const artworks = [
-    ...e.artworks.filter((a) => a.isFeatured),
-    ...e.artworks.filter((a) => !a.isFeatured),
-  ];
   return (
     <div className="ev-page">
       <nav className="ev-crumbs" aria-label="Đường dẫn">
@@ -104,119 +87,7 @@ export function EventDetailPage() {
       )}
 
       <div className="ev-detail">
-        <article className="ev-panel ev-panel--main">
-          <div className="ev-detail__image" data-type={e.type}>
-            {e.coverImageUrl ? (
-              <img src={e.coverImageUrl} alt="" />
-            ) : (
-              <Icon name="calendar" size={48} aria-hidden />
-            )}
-          </div>
-
-          <div className="ev-labels">
-            <span className="ev-label ev-label--status" data-tone={status.tone}>
-              {status.text}
-            </span>
-            <span className="ev-label ev-label--type">{EVENT_TYPE_LABEL[e.type]}</span>
-          </div>
-          <h1 className="ev-detail__title">{e.title}</h1>
-
-          <ul className="ev-facts">
-            <li>
-              <Icon name="pin" size={24} aria-hidden />
-              <span className="sr-only">Địa điểm: </span>
-              {e.location.mode === 'online' ? (
-                e.location.url ? (
-                  <a href={e.location.url} target="_blank" rel="noreferrer noopener">
-                    Vào phòng online
-                  </a>
-                ) : (
-                  <span>
-                    Online <em>(Link tham gia hiện sau khi bạn có chỗ)</em>
-                  </span>
-                )
-              ) : (
-                <span>
-                  {[e.location.address, e.location.venue].filter(Boolean).join('. ')}
-                  {e.location.address && (
-                    <>
-                      {' '}
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.location.address)}`}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                      >
-                        Xem bản đồ
-                      </a>
-                    </>
-                  )}
-                </span>
-              )}
-            </li>
-            <li>
-              <Icon name="calendar" size={24} aria-hidden />
-              <span>{formatDateSpan(e.startsAt, e.endsAt, e.timezone)}</span>
-            </li>
-            <li>
-              <Icon name="clock" size={24} aria-hidden />
-              <span>
-                {formatTimeSpan(e.startsAt, e.endsAt, e.timezone)} <em>(UTC +07:00)</em>
-              </span>
-            </li>
-            <li>
-              <Icon name="globe" size={24} aria-hidden />
-              <span>
-                {e.visibility === 'public' ? 'Công khai' : 'Riêng tư'}{' '}
-                <em>
-                  ({e.visibility === 'public' ? 'Ai trên Artium cũng thấy' : 'Chỉ người có link'})
-                </em>
-              </span>
-            </li>
-          </ul>
-
-          <div className="ev-block">
-            <p className="ev-block__label">Giới thiệu</p>
-            <p className="ev-block__text">
-              {e.description || 'Người tổ chức chưa viết giới thiệu.'}
-            </p>
-          </div>
-
-          {artworks.length > 0 && (
-            <div className="ev-block">
-              <p className="ev-block__label">Tác phẩm trưng bày</p>
-              <div className="event-artworks">
-                {artworks.map((a) => (
-                  <Link
-                    key={a.id}
-                    to={`/artworks/${a.id}`}
-                    className="event-artwork"
-                    data-featured={a.isFeatured || undefined}
-                  >
-                    <div className="event-artwork__img">
-                      {a.coverImageUrl ? <img src={a.coverImageUrl} alt="" loading="lazy" /> : null}
-                      {a.isFeatured && <span className="event-artwork__badge">Nổi bật</span>}
-                    </div>
-                    <span>{a.title}</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="ev-block">
-            <p className="ev-block__label">Tổ chức bởi</p>
-            <Link
-              to={e.organizer.sellerSlug ? `/artists/${e.organizer.sellerSlug}` : '#'}
-              className="ev-person"
-            >
-              <Avatar name={e.organizer.fullName} url={e.organizer.avatarUrl} size={40} />
-              <span>
-                <strong>{e.organizer.fullName}</strong>
-                {e.organizer.sellerSlug && <small>@{e.organizer.sellerSlug}</small>}
-              </span>
-            </Link>
-          </div>
-        </article>
+        <EventMain event={e} />
 
         <aside className="ev-detail__side">
           <section className="ev-panel">
@@ -233,6 +104,12 @@ export function EventDetailPage() {
                     <span>Sửa sự kiện</span>
                   </button>
                 )}
+                {e.status === 'published' && e.phase !== 'ended' && (
+                  <button type="button" className="ev-btn" onClick={() => setInviting(true)}>
+                    <Icon name="envelope" size={20} aria-hidden />
+                    <span>Mời</span>
+                  </button>
+                )}
                 <GuestsButton id={e.id} />
                 <ShareButton id={e.id} iconOnly />
                 <EventMenu
@@ -247,32 +124,14 @@ export function EventDetailPage() {
             ) : (
               <RegisterActions event={e} onChange={setEvent} />
             )}
+            {notice && (
+              <p className="ev-hint" role="status">
+                {notice}
+              </p>
+            )}
           </section>
 
-          <section className="ev-panel">
-            <header className="ev-panel__head">
-              <h2 className="ev-panel__title">Khách</h2>
-              {e.isOrganizer && (
-                <Link to={`/events/${e.id}/guests`} className="ev-link">
-                  Xem tất cả
-                </Link>
-              )}
-            </header>
-            <div className="ev-stats">
-              <div className="ev-stat">
-                <strong>{e.registeredCount}</strong>
-                <span>Đã giữ chỗ</span>
-              </div>
-              <div className="ev-stat">
-                <strong>{e.waitlistCount}</strong>
-                <span>Đang chờ</span>
-              </div>
-              <div className="ev-stat">
-                <strong>{e.seatsLeft ?? '∞'}</strong>
-                <span>{e.capacity === null ? 'Không giới hạn' : 'Còn trống'}</span>
-              </div>
-            </div>
-          </section>
+          <GuestStatsPanel event={e} />
         </aside>
       </div>
 
@@ -283,6 +142,18 @@ export function EventDetailPage() {
           onSaved={(res) => {
             setEvent(res);
             setEditing(false);
+          }}
+        />
+      )}
+      {inviting && (
+        <EventInviteModal
+          eventId={e.id}
+          already={new Set()}
+          onClose={() => setInviting(false)}
+          onDone={(r) => {
+            setInviting(false);
+            setNotice(inviteNotice(r));
+            void eventsApi.get(e.id).then(setEvent, () => undefined);
           }}
         />
       )}
@@ -297,6 +168,164 @@ export function EventDetailPage() {
         />
       )}
     </div>
+  );
+}
+
+/** Cột chính trang sự kiện: ảnh, nhãn, tiêu đề, địa điểm / giờ, giới thiệu, tác phẩm, người tổ chức. */
+export function EventMain({ event: e }: { event: EventDetail }) {
+  const status = statusLabel(e);
+  const artworks = [
+    ...e.artworks.filter((a) => a.isFeatured),
+    ...e.artworks.filter((a) => !a.isFeatured),
+  ];
+  return (
+    <article className="ev-panel ev-panel--main">
+      <div className="ev-detail__image" data-type={e.type}>
+        {e.coverImageUrl ? (
+          <img src={e.coverImageUrl} alt="" />
+        ) : (
+          <Icon name="calendar" size={48} aria-hidden />
+        )}
+      </div>
+
+      <div className="ev-labels">
+        <span className="ev-label ev-label--status" data-tone={status.tone}>
+          {status.text}
+        </span>
+        <span className="ev-label ev-label--type">{EVENT_TYPE_LABEL[e.type]}</span>
+      </div>
+      <h1 className="ev-detail__title">{e.title}</h1>
+
+      <ul className="ev-facts">
+        <li>
+          <Icon name="pin" size={24} aria-hidden />
+          <span className="sr-only">Địa điểm: </span>
+          {e.location.mode === 'online' ? (
+            e.location.url ? (
+              <a href={e.location.url} target="_blank" rel="noreferrer noopener">
+                Vào phòng online
+              </a>
+            ) : (
+              <span>
+                Online <em>(Link tham gia hiện sau khi bạn có chỗ)</em>
+              </span>
+            )
+          ) : (
+            <span>
+              {[e.location.address, e.location.venue].filter(Boolean).join('. ')}
+              {e.location.address && (
+                <>
+                  {' '}
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.location.address)}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    Xem bản đồ
+                  </a>
+                </>
+              )}
+            </span>
+          )}
+        </li>
+        <li>
+          <Icon name="calendar" size={24} aria-hidden />
+          <span>{formatDateSpan(e.startsAt, e.endsAt, e.timezone)}</span>
+        </li>
+        <li>
+          <Icon name="clock" size={24} aria-hidden />
+          <span>
+            {formatTimeSpan(e.startsAt, e.endsAt, e.timezone)} <em>(UTC +07:00)</em>
+          </span>
+        </li>
+        <li>
+          <Icon name="globe" size={24} aria-hidden />
+          <span>
+            {e.visibility === 'public' ? 'Công khai' : 'Riêng tư'}{' '}
+            <em>
+              ({e.visibility === 'public' ? 'Ai trên Artium cũng thấy' : 'Chỉ người có link'})
+            </em>
+          </span>
+        </li>
+      </ul>
+
+      <div className="ev-block">
+        <p className="ev-block__label">Giới thiệu</p>
+        <p className="ev-block__text">{e.description || 'Người tổ chức chưa viết giới thiệu.'}</p>
+      </div>
+
+      {artworks.length > 0 && (
+        <div className="ev-block">
+          <p className="ev-block__label">Tác phẩm trưng bày</p>
+          <div className="event-artworks">
+            {artworks.map((a) => (
+              <Link
+                key={a.id}
+                to={`/artworks/${a.id}`}
+                className="event-artwork"
+                data-featured={a.isFeatured || undefined}
+              >
+                <div className="event-artwork__img">
+                  {a.coverImageUrl ? <img src={a.coverImageUrl} alt="" loading="lazy" /> : null}
+                  {a.isFeatured && <span className="event-artwork__badge">Nổi bật</span>}
+                </div>
+                <span>{a.title}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="ev-block">
+        <p className="ev-block__label">Tổ chức bởi</p>
+        <Link
+          to={e.organizer.sellerSlug ? `/artists/${e.organizer.sellerSlug}` : '#'}
+          className="ev-person"
+        >
+          <Avatar name={e.organizer.fullName} url={e.organizer.avatarUrl} size={40} />
+          <span>
+            <strong>{e.organizer.fullName}</strong>
+            {e.organizer.sellerSlug && <small>@{e.organizer.sellerSlug}</small>}
+          </span>
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+/** Ô "Khách" (Figma "Guests": Going / Maybe / Invited) + số chỗ. */
+export function GuestStatsPanel({ event: e }: { event: EventDetail }) {
+  return (
+    <section className="ev-panel">
+      <header className="ev-panel__head">
+        <h2 className="ev-panel__title">Khách</h2>
+        {e.isOrganizer && (
+          <Link to={`/events/${e.id}/guests`} className="ev-link">
+            Xem tất cả
+          </Link>
+        )}
+      </header>
+      <div className="ev-stats">
+        <div className="ev-stat">
+          <strong>{e.guestStats.going}</strong>
+          <span>Tham dự</span>
+        </div>
+        <div className="ev-stat">
+          <strong>{e.guestStats.maybe}</strong>
+          <span>Có thể</span>
+        </div>
+        <div className="ev-stat">
+          <strong>{e.guestStats.invited}</strong>
+          <span>Đã mời</span>
+        </div>
+      </div>
+      <p className="ev-hint">
+        {e.capacity === null
+          ? `${e.registeredCount} chỗ đã giữ · không giới hạn`
+          : `${e.registeredCount} / ${e.capacity} chỗ đã giữ · còn ${e.seatsLeft ?? 0}`}
+        {e.waitlistCount > 0 && ` · ${e.waitlistCount} đang chờ`}
+      </p>
+    </section>
   );
 }
 

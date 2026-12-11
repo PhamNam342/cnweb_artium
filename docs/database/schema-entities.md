@@ -44,7 +44,7 @@ Tổng cộng **5 service có database**, **59 bảng nghiệp vụ** (+ `outbox
 | identity | 3001 | `identity_db` | `users`, `oauth_accounts`, `refresh_tokens`, `user_tokens`, `seller_profiles`, `seller_websites` |
 | catalog | 3002 | `catalog_db` | `artworks`, `artwork_images`, `artwork_folders`, `tags`, `artwork_tags`, `artwork_reservations`, `seller_summaries` |
 | commerce | 3003 | `commerce_db` | `artwork_summaries`, `seller_summaries`, `carts`, `cart_items`, `promotions`, `promotion_redemptions`, `orders`, `seller_orders`, `order_items`, `payments`, `payment_webhook_events`, `refunds`, `seller_payout_accounts`, `payouts`, `payout_items`, `invoices`, `invoice_items` |
-| social | 3004 | `social_db` | `follows`, `reactions`, `comments`, `moments`, `moment_artworks`, `moodboards`, `moodboard_artworks`, `moodboard_collaborators`, `reviews`, `events`, `event_registrations`, `event_artworks`, `conversations`, `conversation_participants`, `messages`, `notifications`, `email_deliveries`, `notification_preferences`, `user_summaries`, `artwork_summaries` |
+| social | 3004 | `social_db` | `follows`, `reactions`, `comments`, `moments`, `moment_artworks`, `moodboards`, `moodboard_artworks`, `moodboard_collaborators`, `reviews`, `events`, `event_registrations`, `event_artworks`, `event_invites`, `conversations`, `conversation_participants`, `messages`, `notifications`, `email_deliveries`, `notification_preferences`, `user_summaries`, `artwork_summaries` |
 | crm | 3005 | `crm_db` | `contacts`, `segments`, `segment_members`, `email_campaigns`, `campaign_segments`, `campaign_recipients`, `private_views`, `private_view_artworks`, `private_view_invitees` |
 
 ### Định tuyến qua gateway
@@ -873,6 +873,31 @@ Sự kiện (triển lãm, workshop...). Phiên bản này chỉ hỗ trợ sự
 - **Index:** `(user_id)`
 - **CHECK:** `guest_count BETWEEN 1 AND 10` (API cho mỗi lần đăng ký online tối đa 4)
 
+### `event_invites`
+
+Lời mời vào sự kiện qua email (Figma "Invite to Event Modal", "Guest list / invited"). Người tổ chức chọn khách từ danh bạ CRM / nhóm khách / nhập email; mỗi email một lời mời / sự kiện. Link RSVP trong email mang token, DB chỉ lưu hash SHA-256 (gửi lại => token mới, link cũ hết hiệu lực). Phản hồi `going` tạo đăng ký thật trong `event_registrations` (`source = 'invite'`, theo giới hạn chỗ / danh sách chờ; có tài khoản => `user_id`, chưa có => `guest_email` / `guest_name`); đổi sang `maybe` / `not_going` thì hủy đăng ký đó và đôn danh sách chờ. Hủy sự kiện => email báo hủy cho người được mời (trừ `not_going`) và khách đăng ký bằng email.
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
+| `event_id` | `uuid` | FK → `events.id` (CASCADE), NOT NULL |  |
+| `email` | `varchar(320)` | NOT NULL | chữ thường |
+| `name` | `varchar(255)` | NULL | tên từ danh bạ / nhập tay, hoặc tên tài khoản Artium |
+| `user_id` | `uuid` | REF → `identity.users`, NULL | tài khoản cùng email lúc mời ("Trên Artium?") |
+| `token_hash` | `char(64)` | UNIQUE, NOT NULL | SHA-256 của token trong link RSVP |
+| `rsvp` | `invite_rsvp` | NOT NULL, DEFAULT `'pending'` | pending \| going \| maybe \| not_going |
+| `responded_at` | `timestamptz` | NULL |  |
+| `delivery` | `invite_delivery` | NOT NULL, DEFAULT `'pending'` | pending \| sent \| failed ("Email sent" / "Undelivered") |
+| `delivery_error` | `varchar(500)` | NULL |  |
+| `invited_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
+| `last_sent_at` | `timestamptz` | NULL |  |
+
+- **Unique:** `(event_id, email)`
+- **Index:** `(event_id, rsvp)`
+- **Index:** `(user_id)`
+- **CHECK:** `email = lower(email)`
+- Giới hạn API: mỗi lần gửi tối đa 500 người, mỗi sự kiện tối đa 2000 lời mời.
+
 ### `event_artworks`
 
 Tác phẩm trưng bày tại sự kiện.
@@ -1004,6 +1029,7 @@ PROJECTION từ identity để hiển thị tên/avatar trong feed, chat, commen
 | `user_id` | `uuid` | PK, REF → `identity.users` |  |
 | `full_name` | `varchar(255)` | NOT NULL |  |
 | `avatar_url` | `varchar(1024)` | NULL |  |
+| `email` | `varchar(320)` | NULL, INDEX | chữ thường — khớp người được mời vào sự kiện với tài khoản |
 | `seller_slug` | `varchar(120)` | NULL |  |
 | `updated_at` | `timestamptz` | NOT NULL |  |
 
@@ -1318,6 +1344,8 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 | `recipient_status` | pending \| sent \| failed \| bounced |
 | `refund_status` | pending \| completed \| rejected |
 | `registration_source` | online \| invite \| walk_in |
+| `invite_rsvp` | pending \| going \| maybe \| not_going |
+| `invite_delivery` | pending \| sent \| failed |
 | `registration_status` | registered \| waitlisted \| cancelled |
 | `reservation_status` | active \| confirmed \| released |
 | `review_status` | published \| hidden |

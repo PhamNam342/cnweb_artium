@@ -559,6 +559,7 @@
 }
 .ev-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 0 16px;
@@ -758,6 +759,57 @@
 }
 .ev-table__name a {
   color: inherit;
+}
+/* Figma "Guest list / invited": Name · Email address · On Cohart? · RSVP Status */
+.ev-table--invites .ev-table__head,
+.ev-table--invites .ev-table__row {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 110px minmax(0, 1fr) 36px;
+}
+.ev-table--invites .ev-table__row {
+  min-height: 40px;
+}
+.ev-table__clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ev-table__more {
+  justify-self: end;
+}
+.ev-rsvp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ev-rsvp[data-rsvp='failed'] {
+  color: var(--c-danger, #c0392b);
+}
+.ev-table__row:has(.menu__list) {
+  position: relative;
+  z-index: 2;
+}
+.ev-public {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+.ev-rsvp__hello {
+  margin: 0;
+}
+.ev-rsvp__select select {
+  min-width: 140px;
+}
+.ev-rsvp__select[data-answer='going'] select {
+  border-color: #16a34a;
+}
+.ev-section__action {
+  margin-left: auto;
+}
+.ev-guests__search {
+  align-self: flex-start;
+  width: 100%;
+  max-width: 300px;
+  flex: none;
 }
 
 /* ---------- Modal tạo / sửa (Figma "Create Event": rộng 600, bo 32) ---------- */

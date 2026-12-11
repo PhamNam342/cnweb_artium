@@ -1,4 +1,4 @@
-import { htmlToText, textToHtml, trackLinks } from './mail-templates';
+import { htmlToText, textToHtml, trackLinks } from './templates';
 
 describe('mail-templates', () => {
   it('chữ → HTML: escape, tách đoạn, xuống dòng, tự gắn link', () => {

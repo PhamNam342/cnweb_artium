@@ -29,7 +29,7 @@ export async function syncSocialProjections(
   cloudName = process.env.CLOUDINARY_CLOUD_NAME ?? '',
 ): Promise<SocialSyncResult> {
   const users = (await identity.query(
-    `SELECT u.id AS user_id, u.full_name, u.avatar_url, sp.slug AS seller_slug, u.updated_at
+    `SELECT u.id AS user_id, u.full_name, u.avatar_url, lower(u.email) AS email, sp.slug AS seller_slug, u.updated_at
        FROM users u
        LEFT JOIN seller_profiles sp ON sp.user_id = u.id
       WHERE u.deleted_at IS NULL`,
@@ -69,13 +69,14 @@ export async function syncSocialProjections(
   await social.query('BEGIN');
   try {
     await social.query(
-      `INSERT INTO user_summaries (user_id, full_name, avatar_url, seller_slug, updated_at)
-       SELECT user_id, full_name, avatar_url, seller_slug, updated_at
+      `INSERT INTO user_summaries (user_id, full_name, avatar_url, email, seller_slug, updated_at)
+       SELECT user_id, full_name, avatar_url, email, seller_slug, updated_at
          FROM json_to_recordset($1::json)
-           AS x(user_id uuid, full_name varchar, avatar_url varchar, seller_slug varchar, updated_at timestamptz)
+           AS x(user_id uuid, full_name varchar, avatar_url varchar, email varchar, seller_slug varchar, updated_at timestamptz)
        ON CONFLICT (user_id) DO UPDATE SET
          full_name = EXCLUDED.full_name,
          avatar_url = EXCLUDED.avatar_url,
+         email = EXCLUDED.email,
          seller_slug = EXCLUDED.seller_slug,
          updated_at = EXCLUDED.updated_at`,
       [JSON.stringify(users)],

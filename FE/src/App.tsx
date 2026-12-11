@@ -16,6 +16,7 @@ import { MessagesPage } from './social/conversations/MessagesPage';
 import { EventDetailPage } from './events/EventDetailPage';
 import { EventsPage } from './events/EventsPage';
 import { EventGuestsPage } from './events/EventGuestsPage';
+import { EventRsvpPage } from './events/EventRsvpPage';
 import { CartPage } from './commerce/CartPage';
 import { CheckoutPage } from './commerce/CheckoutPage';
 import { MockInvoicePaymentPage, MockPaymentPage } from './commerce/MockPaymentPage';
@@ -157,6 +158,7 @@ export default function App() {
       <Route path="/events" element={signedIn(<EventsPage />)} />
       <Route path="/events/:id" element={signedIn(<EventRoute />)} />
       <Route path="/events/:id/guests" element={signedIn(<EventGuestsPage />)} />
+      <Route path="/events/rsvp/:token" element={<EventRsvpPage />} />
       <Route path="/cart" element={signedIn(<CartPage />)} />
       <Route path="/checkout" element={signedIn(<CheckoutPage />)} />
       <Route path="/orders" element={signedIn(<OrdersPage />)} />

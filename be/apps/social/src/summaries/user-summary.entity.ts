@@ -1,10 +1,11 @@
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
  * PROJECTION từ identity (event identity.user.* và identity.seller_profile.upserted).
  * Chỉ đọc ở social: hiển thị tên / avatar trong bình luận, danh sách theo dõi, moment.
  */
 @Entity('user_summaries')
+@Index('idx_user_summaries_email', ['email'])
 export class UserSummary {
   @PrimaryColumn({ name: 'user_id', type: 'uuid' })
   userId!: string;
@@ -14,6 +15,10 @@ export class UserSummary {
 
   @Column({ name: 'avatar_url', type: 'varchar', length: 1024, nullable: true })
   avatarUrl!: string | null;
+
+  /** Email (chữ thường) — để khớp người được mời vào sự kiện với tài khoản Artium. */
+  @Column({ type: 'varchar', length: 320, nullable: true })
+  email!: string | null;
 
   /** NULL nếu không phải nghệ sĩ. */
   @Column({ name: 'seller_slug', type: 'varchar', length: 120, nullable: true })

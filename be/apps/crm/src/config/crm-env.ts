@@ -1,3 +1,4 @@
+import { mailEnvSchema } from '@app/mail';
 import * as Joi from 'joi';
 
 const DEV_LINK_SECRET = 'dev-crm-link-secret-change-me';
@@ -28,11 +29,6 @@ export const crmEnvSchema: Joi.PartialSchemaMap = {
   CAMPAIGN_BATCH_SIZE: Joi.number().integer().min(1).max(500).default(50),
   /** Tối đa người nhận mỗi chiến dịch. */
   CAMPAIGN_MAX_RECIPIENTS: Joi.number().integer().min(1).default(5000),
-  /** SMTP (giống identity). Bỏ trống SMTP_HOST => chỉ ghi nội dung email ra log. */
-  SMTP_HOST: Joi.string().allow('').default(''),
-  SMTP_PORT: Joi.number().port().default(1025),
-  SMTP_SECURE: Joi.string().valid('true', 'false').default('false'),
-  SMTP_USER: Joi.string().allow('').default(''),
-  SMTP_PASS: Joi.string().allow('').default(''),
-  MAIL_FROM: Joi.string().default('Artium <no-reply@artium.local>'),
+  /** SMTP_* + MAIL_FROM (giống identity). Bỏ trống SMTP_HOST => chỉ ghi nội dung email ra log. */
+  ...mailEnvSchema,
 };

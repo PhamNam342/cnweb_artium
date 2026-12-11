@@ -485,12 +485,21 @@ Sự kiện miễn phí do nghệ sĩ tổ chức (triển lãm, khai mạc, wor
 | DELETE | `/api/events/:id` | Người tổ chức | Chỉ xóa được bản nháp |
 | PUT | `/api/events/:id/artworks` `{items:[{artworkId,isFeatured}]}` | Người tổ chức | Thay danh sách tác phẩm trưng bày (≤ 24, chỉ tác phẩm công khai của mình) |
 | GET | `/api/events/:id/registrations?status` | Người tổ chức | Danh sách đăng ký + `stats` |
+| POST | `/api/events/:id/invites` `{recipients:[{email,name?}], message?}` | Người tổ chức | Mời qua email (sự kiện đã đăng, chưa kết thúc; ≤ 500 / lần, ≤ 2000 / sự kiện). Đã mời / chính mình → bỏ qua. Trả `{invited, skipped, failed}` |
+| GET | `/api/events/:id/invites?rsvp&delivery&q&page&pageSize` | Người tổ chức | Đã mời: `user` (tài khoản Artium cùng email), `rsvp`, `delivery` + `stats` |
+| GET | `/api/events/:id/invite-preview` | Người tổ chức | Xem trước email mời `{subject, html}` |
+| POST / DELETE | `/api/events/:id/invites/:inviteId[/resend]` | Người tổ chức | Gửi lại (link mới, link cũ hết hiệu lực) / thu hồi |
+| GET | `/api/events/invites/:token` | Công khai | Mở lời mời từ link email: sự kiện + lời mời + đăng ký hiện có |
+| POST | `/api/events/invites/:token/rsvp` `{response: going\|maybe\|not_going, guestCount?}` | Công khai | `going` → đăng ký nguồn `invite` (theo số chỗ / danh sách chờ); đổi ý → hủy đăng ký, đôn danh sách chờ |
 
 - `registered_count` = tổng `guest_count` của các đăng ký đang `registered`; CHECK `registered_count <= capacity`. Đăng ký / hủy / đổi số chỗ khóa dòng `events` (`FOR UPDATE`) nên bấm cùng lúc không vượt số chỗ.
 - Đôn danh sách chờ: theo thứ tự đăng ký, ai vừa đủ chỗ thì vào (người cần nhiều chỗ chưa vừa không chặn người sau). Tăng số chỗ cũng đôn; giảm dưới số đã giữ → 400.
 - Hủy rồi đăng ký lại: dùng lại dòng cũ (unique `event_id, user_id`), xếp cuối hàng chờ.
 - Sự kiện online: `location.url` chỉ trả cho người tổ chức và người đã có chỗ; người khác nhận `url: null`.
 - Thông báo: `event.registered`, `event.waitlisted`, `event.promoted`, `event.cancelled` (người tham dự); `organizer.event.registered` (người tổ chức); `followed_artist.event.published` (người theo dõi).
+- Lời mời (`event_invites`): email theo mẫu Figma "Invite email" có nút "Phản hồi ngay" → `WEB_ORIGIN/events/rsvp/<token>` (DB chỉ lưu hash token). Khách chưa có tài khoản vẫn đăng ký được (lưu `guest_email` / `guest_name`). Chi tiết sự kiện có `guestStats {going, maybe, invited}`.
+- Hủy sự kiện: email "… đã bị hủy" (mẫu Figma "Canceled event email") cho người được mời (trừ ai đã từ chối) và khách đăng ký bằng email. Mail gửi qua `SMTP_*` dùng chung (thư viện `libs/mail`).
+- Chọn người nhận từ danh bạ CRM: FE gọi `POST /api/crm/audience/resolve` để đổi khách / nhóm / "tất cả khách" thành danh sách email rồi gửi vào `/invites`.
 
 ## CRM: danh bạ khách, email marketing, phòng xem riêng (`/api/crm/*`)
 
@@ -535,6 +544,7 @@ không thành khách của chính mình. Hoàn tiền chưa trừ vào tổng ch
 | GET/POST/PUT/DELETE | `/api/crm/private-views[/:id]` | `{title, description?, artworks:[{artworkId,note?}], expiresAt?, maxViews?, showPrices?, allowPurchase?, password?}` |
 | POST | `/api/crm/private-views/:id/rotate-link` · `/revoke` | Đổi link (link cũ hết hiệu lực) / thu hồi |
 | GET / POST / DELETE | `/api/crm/private-views/:id/invitees[/:inviteeId]` | Mời `{contactIds?, emails?, addToContacts?, sendEmail?}` — gửi email mời, mỗi người 1 link `?i=` |
+| POST | `/api/crm/audience/resolve` `{contactIds?, segmentIds?, allContacts?}` | Đổi lựa chọn trong modal mời thành `{recipients:[{contactId,email,name}], total}` (khách `active`, ≤ 2000) — dùng cho mời vào sự kiện |
 | GET | `/api/crm/pv/:token?i=` | **Công khai.** Có mật khẩu → `{locked:true}`; hết hạn / hết lượt → 410 |
 | POST | `/api/crm/pv/:token/unlock` `{password}` | **Công khai**, tối đa 10 lần / phút |
 
