@@ -12,6 +12,8 @@ import { conversationsApi } from '../social/conversations/conversations-api';
 import { FollowButton } from '../social/follows/FollowButton';
 import { FollowStats } from '../social/follows/FollowStats';
 import type { FollowStats as FollowStatsData } from '../social/follows/types';
+import { SalesStatistics } from '../studio/SalesStatistics';
+import { summaryApi, type PublicSalesStats } from '../studio/summary-api';
 import { ArtworkFeed } from './ArtworkFeed';
 import { PROFILE_TYPE_LABEL, sellersApi, type SellerProfile } from './sellers-api';
 
@@ -37,6 +39,7 @@ export function ArtistPage() {
   const [p, setP] = useState<SellerProfile | null>(null);
   const [stats, setStats] = useState<ArtworkStats | null>(null);
   const [followStats, setFollowStats] = useState<FollowStatsData | null>(null);
+  const [sales, setSales] = useState<PublicSalesStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
@@ -48,8 +51,20 @@ export function ArtistPage() {
     setP(null);
     setStats(null);
     setFollowStats(null);
+    setSales(null);
     setError(null);
   }
+
+  const sellerUserId = p?.userId;
+  useEffect(() => {
+    if (!sellerUserId) return;
+    const ctrl = new AbortController();
+    summaryApi.publicSales(sellerUserId, ctrl.signal).then(
+      (r) => setSales(r),
+      () => undefined,
+    );
+    return () => ctrl.abort();
+  }, [sellerUserId]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -261,30 +276,37 @@ export function ArtistPage() {
         ) : tab === 'events' ? (
           <ArtistEvents organizerId={p.userId} name={p.displayName} isOwner={isOwner} />
         ) : (
-          <div className="artist__about">
-            <section>
-              <h2>Giới thiệu</h2>
-              <p>{p.bio || 'Nghệ sĩ chưa viết giới thiệu.'}</p>
-            </section>
-            {links.length > 0 && (
+          <>
+            <div className="artist__about">
               <section>
-                <h2>Liên kết</h2>
-                <ul>
-                  {links.map((l) => (
-                    <li key={l.url}>
-                      <a href={l.url} target="_blank" rel="noreferrer noopener">
-                        {l.title}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <h2>Giới thiệu</h2>
+                <p>{p.bio || 'Nghệ sĩ chưa viết giới thiệu.'}</p>
               </section>
+              {links.length > 0 && (
+                <section>
+                  <h2>Liên kết</h2>
+                  <ul>
+                    {links.map((l) => (
+                      <li key={l.url}>
+                        <a href={l.url} target="_blank" rel="noreferrer noopener">
+                          {l.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              <section>
+                <h2>Tham gia Artium</h2>
+                <p>{new Date(p.createdAt).toLocaleDateString('vi-VN')}</p>
+              </section>
+            </div>
+            {sales && (
+              <div className="artist__sales">
+                <SalesStatistics name={p.displayName} stats={sales} />
+              </div>
             )}
-            <section>
-              <h2>Tham gia Artium</h2>
-              <p>{new Date(p.createdAt).toLocaleDateString('vi-VN')}</p>
-            </section>
-          </div>
+          </>
         )}
       </div>
     </div>

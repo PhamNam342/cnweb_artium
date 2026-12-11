@@ -51,6 +51,7 @@ export const ROUTES: ServiceRoute[] = [
       '/api/webhooks/payos',
       '/api/webhooks/vnpay',
       '/api/admin/sales',
+      '/api/seller-stats',
     ],
   },
   {
@@ -70,6 +71,7 @@ export const ROUTES: ServiceRoute[] = [
       '/api/reports',
       '/api/admin/reports',
       '/api/admin/content',
+      '/api/social-stats',
     ],
   },
   {

@@ -1,12 +1,18 @@
-# Production: 1 image backend dùng chung, mỗi container chạy một app (biến APP).
+# Production: Postgres + RabbitMQ + 6 app NestJS (1 image, chọn app bằng APP) + frontend nginx.
+#   cp production.env.example production.env   (điền bí mật)
+#   docker compose -f docker-compose.prod.yml --env-file production.env up -d --build
+# Chỉ frontend mở cổng (FRONTEND_PORT); nginx của nó chuyển /api/ sang gateway. Hướng dẫn đầy đủ: docs/deploy.md
+name: artium
+
 x-backend: &backend
   build:
     context: ./be
     dockerfile: Dockerfile
+    target: production
   image: artium-backend
   restart: unless-stopped
   env_file:
-    - ./.env
+    - ./production.env
   networks:
     - artium_network
   depends_on:
@@ -14,12 +20,18 @@ x-backend: &backend
       condition: service_healthy
     rabbitmq:
       condition: service_healthy
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
 
 x-db-env: &db-env
   NODE_ENV: production
+  # Mỗi service tự chạy migration của database mình khi khởi động.
   DB_MIGRATIONS_RUN: "true"
-  COOKIE_SECURE: ${COOKIE_SECURE:-true}
-  RABBITMQ_URL: amqp://${RABBITMQ_USER:-artium}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}@rabbitmq:5672
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-artium}:${RABBITMQ_PASSWORD:?Đặt RABBITMQ_PASSWORD trong production.env}@rabbitmq:5672
+
 
 services:
   postgres:
@@ -27,43 +39,36 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-artium}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong production.env}
       POSTGRES_DB: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-artium} -d identity_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-artium} -d crm_db"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
     networks:
       - artium_network
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: redis-server --appendonly yes
-    volumes:
-      - redis_data:/data
-    networks:
-      - artium_network
+    logging: *logging
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-artium}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Đặt RABBITMQ_PASSWORD trong production.env}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 15s
       timeout: 10s
-      retries: 5
+      retries: 10
     networks:
       - artium_network
+    logging: *logging
 
   identity:
     <<: *backend
@@ -108,11 +113,16 @@ services:
   gateway:
     <<: *backend
     depends_on:
-      - identity
-      - catalog
-      - commerce
-      - social
-      - crm
+      identity:
+        condition: service_healthy
+      catalog:
+        condition: service_healthy
+      commerce:
+        condition: service_healthy
+      social:
+        condition: service_healthy
+      crm:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       APP: gateway
@@ -131,17 +141,44 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_BASE_URL: /api
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    image: artium-frontend
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-80}:80"
+      - "${FRONTEND_PORT:-8080}:80"
     depends_on:
-      - gateway
+      gateway:
+        condition: service_healthy
+    networks:
+      - artium_network
+    logging: *logging
+
+  # Dữ liệu mẫu (chạy tay, một lần, sau khi các service đã chạy migration):
+  #   docker compose -f docker-compose.prod.yml --env-file production.env --profile tools run --rm seed
+  seed:
+    build:
+      context: ./be
+      dockerfile: Dockerfile
+      target: tools
+    image: artium-backend-tools
+    profiles: ["tools"]
+    env_file:
+      - ./production.env
+    environment:
+      IDENTITY_DATABASE_URL: postgresql://${POSTGRES_USER:-artium}:${POSTGRES_PASSWORD}@postgres:5432/identity_db
+      CATALOG_DATABASE_URL: postgresql://${POSTGRES_USER:-artium}:${POSTGRES_PASSWORD}@postgres:5432/catalog_db
+      COMMERCE_DATABASE_URL: postgresql://${POSTGRES_USER:-artium}:${POSTGRES_PASSWORD}@postgres:5432/commerce_db
+      SOCIAL_DATABASE_URL: postgresql://${POSTGRES_USER:-artium}:${POSTGRES_PASSWORD}@postgres:5432/social_db
+      CRM_DATABASE_URL: postgresql://${POSTGRES_USER:-artium}:${POSTGRES_PASSWORD}@postgres:5432/crm_db
+    command: ["npm", "run", "seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - artium_network
 
 volumes:
   postgres_data:
-  redis_data:
   rabbitmq_data:
 
 networks:

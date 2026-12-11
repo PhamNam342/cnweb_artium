@@ -31,6 +31,9 @@ import { OrderDetailPage } from './commerce/OrderDetailPage';
 import { OrdersPage } from './commerce/OrdersPage';
 import { SellerOrdersPage } from './commerce/SellerOrdersPage';
 import { AppLayout, RequireSeller, SiteLayout, StudioLayout } from './studio/StudioLayout';
+import { SummaryPage } from './studio/SummaryPage';
+import { PublicSitePage } from './site/PublicSitePage';
+import { SiteEditorPage } from './site/SiteEditorPage';
 import { ContactsPage } from './crm/ContactsPage';
 import { CampaignsPage } from './crm/CampaignsPage';
 import { CampaignPage } from './crm/CampaignPage';
@@ -97,6 +100,11 @@ function PrivateViewRoute() {
 function PrivateViewGuestsRoute() {
   const { id } = useParams();
   return <PrivateViewGuestsPage key={id} />;
+}
+
+function PublicSiteRoute() {
+  const { slug } = useParams();
+  return <PublicSitePage key={slug} />;
 }
 
 function ArtworkRoute() {
@@ -180,6 +188,8 @@ export default function App() {
           </RequireAuth>
         }
       />
+      <Route path="/studio/summary" element={studio(<SummaryPage />)} />
+      <Route path="/studio/site" element={studio(<SiteEditorPage />)} />
       <Route path="/studio/orders" element={studio(<SellerOrdersPage />)} />
       <Route path="/studio/invoices" element={studio(<InvoicesPage />)} />
       <Route path="/studio/invoices/new" element={studio(<InvoiceEditorPage key="new" />)} />
@@ -193,6 +203,7 @@ export default function App() {
       <Route path="/studio/private-views/:id" element={studio(<PrivateViewRoute />)} />
       <Route path="/studio/private-views/:id/guests" element={studio(<PrivateViewGuestsRoute />)} />
       <Route path="/pv/:token" element={<PublicPrivateViewPage />} />
+      <Route path="/site/:slug" element={<PublicSiteRoute />} />
       <Route path="/studio/events" element={<Navigate to="/events" replace />} />
       <Route path="/studio/events/new" element={<Navigate to="/events?create=1" replace />} />
       <Route path="/studio/events/:id" element={<LegacyEventRoute />} />

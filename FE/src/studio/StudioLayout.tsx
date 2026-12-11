@@ -25,6 +25,7 @@ const GROUPS: NavItem[][] = [
     { to: '/moments', label: 'Moments', icon: 'moment', end: true },
   ],
   [
+    { to: '/studio/summary', label: 'Tổng quan', icon: 'chartBar', end: true, sellerOnly: true },
     { to: '/events', label: 'Sự kiện', icon: 'calendar', end: false },
     {
       to: '/studio/artworks',
@@ -50,6 +51,7 @@ const GROUPS: NavItem[][] = [
       end: false,
       sellerOnly: true,
     },
+    { to: '/studio/site', label: 'Trang portfolio', icon: 'link', end: true, sellerOnly: true },
   ],
   [
     {

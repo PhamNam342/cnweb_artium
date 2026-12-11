@@ -60,8 +60,8 @@ export class ContactSyncService {
         const p = e.payload as SellerProfileUpsertedPayload;
         // Chưa có dòng (event tài khoản chưa tới): chưa biết email => chờ event tài khoản, chỉ cập nhật slug
         await m.query(
-          `UPDATE user_summaries SET seller_slug = $2 WHERE user_id = $1`,
-          [p.sellerId, p.slug],
+          `UPDATE user_summaries SET seller_slug = $2, seller_active = $3 WHERE user_id = $1`,
+          [p.sellerId, p.slug, p.ownerActive !== false],
         );
         return;
       }

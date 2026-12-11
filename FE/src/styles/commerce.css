@@ -771,6 +771,135 @@
   background: #fffaf0;
 }
 
+/* Danh sách hóa đơn */
+.stat-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.list-search {
+  position: relative;
+  display: flex;
+  flex: 0 1 340px;
+  color: var(--c-text-2);
+}
+.list-search svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.list-search .input--search {
+  max-width: none;
+  padding-left: 38px;
+  background: var(--c-white);
+}
+.invoice-table th,
+.invoice-table td {
+  vertical-align: middle;
+}
+.invoice-table th:first-child,
+.invoice-table td:first-child {
+  padding-left: 20px;
+}
+.invoice-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.invoice-table .num strong {
+  font-weight: 600;
+}
+.invoice-table .nowrap {
+  white-space: nowrap;
+}
+.invoice-table .cell-sub {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cell-sub--danger {
+  color: var(--c-danger);
+  font-weight: 500;
+}
+.invoice-no {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text);
+  text-decoration: none;
+  letter-spacing: 0.02em;
+}
+.invoice-no:hover {
+  color: var(--c-primary);
+}
+.row-link {
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.row-link:hover {
+  background: var(--c-primary-soft);
+}
+.tab__count--muted {
+  background: var(--c-surface);
+  color: var(--c-text-2);
+}
+.tab[aria-selected='true'] .tab__count--muted {
+  background: var(--c-white);
+}
+.person-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.avatar-initial {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.row-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  padding-right: 12px !important;
+}
+.row-actions .icon-btn {
+  width: 32px;
+  height: 32px;
+  color: var(--c-text-2);
+  vertical-align: middle;
+}
+.row-actions .icon-btn:hover {
+  color: var(--c-primary);
+}
+.row-chevron {
+  margin-left: 4px;
+  vertical-align: middle;
+  color: var(--c-text-3);
+}
+.invoice-empty {
+  border: 1px dashed var(--c-outline);
+  border-radius: var(--radius);
+  background: var(--c-white);
+  color: var(--c-text-3);
+}
+
 @media (max-width: 900px) {
   .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -783,5 +912,73 @@
   }
   .invoice-row__desc {
     grid-column: 1 / -1;
+  }
+  .stat-grid--3 {
+    grid-template-columns: 1fr;
+  }
+  .list-search {
+    flex: 1 1 100%;
+  }
+}
+
+/* Màn hẹp: mỗi hóa đơn là một thẻ thay cho dòng bảng */
+@media (max-width: 640px) {
+  .stat-grid--3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stat-grid--3 .stat-card--main {
+    grid-column: 1 / -1;
+  }
+  .invoice-table thead {
+    display: none;
+  }
+  .invoice-table,
+  .invoice-table tbody {
+    display: block;
+  }
+  .invoice-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--c-outline);
+  }
+  .invoice-table tr:first-child {
+    border-top: 0;
+  }
+  .invoice-table td,
+  .invoice-table td:first-child {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .invoice-table td:nth-child(1) {
+    grid-area: 1 / 1;
+  }
+  .invoice-table td:nth-child(2) {
+    grid-area: 2 / 1;
+  }
+  .invoice-table td:nth-child(3) {
+    grid-area: 3 / 1;
+    font-size: var(--fs-12);
+    color: var(--c-text-2);
+  }
+  .invoice-table td:nth-child(4) {
+    grid-area: 1 / 2;
+  }
+  .invoice-table td:nth-child(5) {
+    grid-area: 2 / 2;
+    justify-self: end;
+  }
+  .invoice-table td:nth-child(6) {
+    grid-area: 3 / 2;
+    justify-self: end;
+    align-self: end;
+    width: auto;
+    padding-right: 0 !important;
+  }
+  .invoice-table .cell-sub {
+    max-width: 100%;
   }
 }

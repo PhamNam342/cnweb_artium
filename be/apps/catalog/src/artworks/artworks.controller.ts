@@ -15,6 +15,8 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ArtworkResponse } from './artwork.mapper';
+import { AdminStatsQueryDto } from '../admin/admin-artworks.dto';
+import type { SellerArtworkSummary } from './artworks.service';
 import { ArtworksService } from './artworks.service';
 import {
   ArtworkStatsQueryDto,
@@ -52,6 +54,16 @@ export class ArtworksController {
   }
 
   // ── Kho của seller (khai báo trước :id để "mine" không bị hiểu là id) ──
+
+  /** Trang Summary: tác phẩm theo trạng thái, lượt xem theo ngày, tác phẩm xem nhiều nhất. */
+  @Roles(UserRole.Seller)
+  @Get('mine/summary')
+  summary(
+    @CurrentUser() user: AuthUser,
+    @Query() q: AdminStatsQueryDto,
+  ): Promise<SellerArtworkSummary> {
+    return this.artworks.sellerSummary(user, q.days);
+  }
 
   @Roles(UserRole.Seller)
   @Get('mine')

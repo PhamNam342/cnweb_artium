@@ -11,7 +11,7 @@ Tổng cộng **5 service có database**, **59 bảng nghiệp vụ** (+ `outbox
 - **Khóa chính:** luôn tên `id`, kiểu `uuid` (`gen_random_uuid()`), trừ bảng nối dùng PK kép và bảng projection dùng id nguồn.
 - **Tên:** `snake_case`, bảng số nhiều, FK đặt `<entity>_id`.
 - **Thời gian:** `timestamptz`; bảng thay đổi được có `created_at` + `updated_at`; soft delete dùng `deleted_at`.
-- **Tiền:** chỉ VND (PayOS), lưu `bigint` theo đơn vị đồng — không dùng `decimal`, không cần cột `currency`.
+- **Tiền:** chỉ VND (VNPay là cổng chính, PayOS tùy chọn), lưu `bigint` theo đơn vị đồng — không dùng `decimal`, không cần cột `currency`.
 - **Token/bí mật:** chỉ lưu hash (SHA-256 cho token, argon2id cho mật khẩu).
 - **Counter** (`like_count`, `registered_count`...) là dữ liệu phi chuẩn hóa; cột nằm ở service nào thì chỉ service đó ghi, giá trị đến từ event của service làm chủ.
 - **Projection** (`seller_summaries`, `user_summaries`) là bản sao chỉ-đọc, cập nhật qua event; nguồn sự thật vẫn ở service gốc.
@@ -21,7 +21,7 @@ Tổng cộng **5 service có database**, **59 bảng nghiệp vụ** (+ `outbox
 | Thay đổi | Lý do |
 | --- | --- |
 | Bỏ toàn bộ blockchain (wallet, auction, escrow, `blockchain_*`, `*_wei`, `tx_hash`) | Không thuộc phạm vi |
-| Bỏ Stripe, PayPal (`stripe_*`, `paypal_*`, `payment_methods`, `stripe_customers`); thêm `payments` PayOS + `payment_webhook_events` | Thanh toán chỉ dùng PayOS |
+| Bỏ Stripe, PayPal (`stripe_*`, `paypal_*`, `payment_methods`, `stripe_customers`); thêm `payments` (VNPay / PayOS) + `payment_webhook_events` | Thanh toán qua VNPay (cổng chính) hoặc PayOS |
 | Giữ Google login nhưng tách sang `oauth_accounts` (thay `users.google_id`) | Một user có thể có cả mật khẩu và Google |
 | Gộp 9 service còn 5 + gateway: orders+payments → **commerce**; community+messaging+events+notifications → **social** | Giảm giao tiếp chéo; order và payment cùng transaction |
 | `orders` tách thêm `seller_orders` (vận chuyển theo từng seller) | Một đơn có thể gồm nhiều seller giao riêng |
@@ -42,10 +42,10 @@ Tổng cộng **5 service có database**, **59 bảng nghiệp vụ** (+ `outbox
 | --- | --- | --- | --- |
 | gateway | 3000 | — | — (định tuyến HTTP, không có DB) |
 | identity | 3001 | `identity_db` | `users`, `oauth_accounts`, `refresh_tokens`, `user_tokens`, `seller_profiles`, `seller_websites` |
-| catalog | 3002 | `catalog_db` | `artworks`, `artwork_images`, `artwork_folders`, `tags`, `artwork_tags`, `artwork_reservations`, `seller_summaries` |
+| catalog | 3002 | `catalog_db` | `artworks`, `artwork_images`, `artwork_folders`, `tags`, `artwork_tags`, `artwork_reservations`, `artwork_view_days`, `seller_summaries` |
 | commerce | 3003 | `commerce_db` | `artwork_summaries`, `seller_summaries`, `carts`, `cart_items`, `promotions`, `promotion_redemptions`, `orders`, `seller_orders`, `order_items`, `payments`, `payment_webhook_events`, `refunds`, `seller_payout_accounts`, `payouts`, `payout_items`, `invoices`, `invoice_items` |
 | social | 3004 | `social_db` | `follows`, `reactions`, `comments`, `moments`, `moment_artworks`, `moodboards`, `moodboard_artworks`, `moodboard_collaborators`, `reviews`, `events`, `event_registrations`, `event_artworks`, `event_invites`, `conversations`, `conversation_participants`, `messages`, `notifications`, `email_deliveries`, `notification_preferences`, `user_summaries`, `artwork_summaries` |
-| crm | 3005 | `crm_db` | `contacts`, `segments`, `segment_members`, `email_campaigns`, `campaign_segments`, `campaign_recipients`, `private_views`, `private_view_artworks`, `private_view_invitees` |
+| crm | 3005 | `crm_db` | `contacts`, `segments`, `segment_members`, `email_campaigns`, `campaign_segments`, `campaign_recipients`, `private_views`, `private_view_artworks`, `private_view_invitees`, `portfolio_sites` |
 
 ### Định tuyến qua gateway
 
@@ -53,8 +53,8 @@ Tổng cộng **5 service có database**, **59 bảng nghiệp vụ** (+ `outbox
 | --- | --- |
 | `/api/auth, /api/users, /api/sellers, /api/admin/users, /api/admin/sellers, /api/admin/audit-logs` | identity :3001 |
 | `/api/artworks, /api/folders, /api/tags, /api/uploads, /api/admin/artworks` | catalog :3002 |
-| `/api/cart, /api/orders, /api/seller-orders, /api/payments, /api/promotions, /api/invoices, /api/payouts, /api/webhooks/payos, /api/webhooks/vnpay, /api/admin/sales` | commerce :3003 |
-| `/api/follows, /api/reactions, /api/comments, /api/moments, /api/moodboards, /api/reviews, /api/events, /api/conversations, /api/notifications, /api/reports, /api/admin/reports, /api/admin/content` | social :3004 |
+| `/api/cart, /api/orders, /api/seller-orders, /api/payments, /api/promotions, /api/invoices, /api/payouts, /api/webhooks/payos, /api/webhooks/vnpay, /api/admin/sales, /api/seller-stats` | commerce :3003 |
+| `/api/follows, /api/reactions, /api/comments, /api/moments, /api/moodboards, /api/reviews, /api/events, /api/conversations, /api/notifications, /api/reports, /api/admin/reports, /api/admin/content, /api/social-stats` | social :3004 |
 | `/api/crm` | crm :3005 |
 
 ## 4. Identity Service — `identity_db`
@@ -240,7 +240,7 @@ Tác phẩm/listing. Tiền là VND kiểu bigint (đồng). Kích thước lưu
 | `sale_record` | `jsonb` | NULL | khi listing_type = sold: {collectorName, showOnProfile, soldPrice, soldAt} |
 | `status` | `artwork_status` | NOT NULL, DEFAULT `'draft'` | draft \| published \| sold_out \| archived |
 | `published_at` | `timestamptz` | NULL |  |
-| `view_count` | `int` | NOT NULL, DEFAULT `0` |  |
+| `view_count` | `int` | NOT NULL, DEFAULT `0` | lượt xem trang tác phẩm (không tính chủ tác phẩm) |
 | `like_count` | `int` | NOT NULL, DEFAULT `0` |  |
 | `comment_count` | `int` | NOT NULL, DEFAULT `0` |  |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
@@ -336,6 +336,19 @@ Giữ hàng khi tạo đơn để chống bán trùng tác phẩm độc bản. 
 - **Unique:** `(order_id, artwork_id)`
 - **Index:** `(status, expires_at)`
 
+### `artwork_view_days`
+
+Lượt xem tác phẩm theo ngày (giờ Việt Nam) cho trang Summary của nghệ sĩ. Mỗi lần xem trang công khai (không phải chủ) cộng 1 vào đây và vào `artworks.view_count`.
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `artwork_id` | `uuid` | PK, FK → `artworks.id` (CASCADE) |  |
+| `day` | `date` | PK | ngày theo giờ Asia/Ho_Chi_Minh |
+| `seller_id` | `uuid` | REF → `identity.users`, NOT NULL | chép từ artworks để gom theo nghệ sĩ |
+| `views` | `int` | NOT NULL, DEFAULT `0` |  |
+
+- **Index:** `(seller_id, day)`
+
 ### `seller_summaries`
 
 PROJECTION từ identity (event seller_profile.upserted) để hiển thị tên/avatar seller trên listing mà không gọi chéo service.
@@ -352,7 +365,7 @@ PROJECTION từ identity (event seller_profile.upserted) để hiển thị tên
 
 ## 6. Commerce Service — `commerce_db`
 
-Giỏ hàng, đơn hàng (tách theo seller), khuyến mãi, thanh toán PayOS / VNPay, hóa đơn, chi trả seller.
+Giỏ hàng, đơn hàng (tách theo seller), khuyến mãi, thanh toán VNPay / PayOS, hóa đơn, chi trả seller.
 
 ### `artwork_summaries`
 
@@ -451,7 +464,7 @@ Lịch sử dùng mã, để giới hạn số lần/user.
 
 ### `orders`
 
-Đơn thanh toán của người mua (1 lần thanh toán PayOS). Vận chuyển được tách theo seller ở seller_orders.
+Đơn thanh toán của người mua (thanh toán một lần qua VNPay / PayOS). Vận chuyển được tách theo seller ở seller_orders.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
@@ -522,7 +535,7 @@ Snapshot tác phẩm tại thời điểm mua (bất biến).
 
 ### `payments`
 
-Một lần thanh toán (PayOS / VNPay / giả lập) cho order HOẶC invoice (đúng 1 trong 2). order_code lấy từ sequence: orderCode của PayOS, vnp_TxnRef của VNPay; dùng làm khóa idempotency. VNPay thất bại (sai OTP, thiếu số dư...) => payment failed và tạo lần thanh toán mới cho cùng đơn.
+Một lần thanh toán (VNPay / PayOS / giả lập) cho order HOẶC invoice (đúng 1 trong 2). order_code lấy từ sequence: orderCode của PayOS, vnp_TxnRef của VNPay; dùng làm khóa idempotency. VNPay thất bại (sai OTP, thiếu số dư...) => payment failed và tạo lần thanh toán mới cho cùng đơn.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
@@ -640,7 +653,7 @@ Một đợt chi trả cho seller (gom nhiều seller_order đã giao thành cô
 
 ### `invoices`
 
-Hóa đơn seller gửi khách (bán nhanh ngoài giỏ hàng), thanh toán qua PayOS / VNPay. invoice_number dạng INV-YYYYMMDD-000001 (sequence `invoice_number_seq`).
+Hóa đơn seller gửi khách (bán nhanh ngoài giỏ hàng), thanh toán qua VNPay / PayOS. invoice_number dạng INV-YYYYMMDD-000001 (sequence `invoice_number_seq`).
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
@@ -1120,6 +1133,7 @@ Email + tên người dùng từ event identity — để thêm khách vào danh
 | `email` | `varchar(320)` | NOT NULL | chữ thường |
 | `full_name` | `varchar(255)` | NOT NULL |  |
 | `seller_slug` | `varchar(80)` | NULL | từ identity.seller_profile.upserted; khác NULL = nghệ sĩ |
+| `seller_active` | `boolean` | NOT NULL, DEFAULT `true` | `ownerActive` của identity.seller_profile.upserted; false (tài khoản bị khóa) => trang portfolio ẩn |
 | `updated_at` | `timestamptz` | NOT NULL | thời điểm event; event cũ hơn không ghi đè |
 
 ### `artwork_summaries` (projection)
@@ -1155,7 +1169,7 @@ Hoàn tiền chưa trừ vào `total_spent`.
 | `email` | `varchar(320)` | NOT NULL |  |
 | `full_name` | `varchar(255)` | NULL |  |
 | `phone` | `varchar(20)` | NULL |  |
-| `source` | `contact_source` | NOT NULL, DEFAULT `'manual'` | manual \| purchase \| event \| inquiry \| import |
+| `source` | `contact_source` | NOT NULL, DEFAULT `'manual'` | manual \| purchase \| event \| inquiry \| import \| website |
 | `status` | `contact_status` | NOT NULL, DEFAULT `'active'` | active \| unsubscribed \| bounced |
 | `tags` | `text[]` | NOT NULL, DEFAULT `'{}'` |  |
 | `notes` | `text` | NULL |  |
@@ -1311,6 +1325,30 @@ Người được mời xem.
 
 - **Unique:** `(private_view_id, email)`
 
+### `portfolio_sites`
+
+Trang portfolio riêng của nghệ sĩ (`/site/:slug`, Figma landing "Portfolio"): mẫu, màu nhấn, giới thiệu, tác phẩm nổi bật, đăng ký nhận bản tin. Người đăng ký vào `contacts` (nguồn `website`, nhãn "bản tin"). Tác phẩm hiển thị lấy từ `artwork_summaries` (chỉ tác phẩm công khai).
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `seller_id` | `uuid` | PK | REF → `identity.users` |
+| `is_published` | `boolean` | NOT NULL, DEFAULT `false` |  |
+| `template` | `site_template` | NOT NULL, DEFAULT `'classic'` | classic \| gallery \| dark |
+| `accent_color` | `varchar(7)` | NOT NULL, DEFAULT `'#0f6bff'` | `#rrggbb` chữ thường |
+| `headline` | `varchar(160)` | NULL |  |
+| `about` | `text` | NULL | trống => dùng bio hồ sơ nghệ sĩ |
+| `hero_artwork_id` | `uuid` | NULL | REF → `catalog.artworks` |
+| `featured_artwork_ids` | `uuid[]` | NOT NULL, DEFAULT `'{}'` | tối đa 12, theo thứ tự hiển thị |
+| `show_prices` | `boolean` | NOT NULL, DEFAULT `true` |  |
+| `newsletter_enabled` | `boolean` | NOT NULL, DEFAULT `true` |  |
+| `newsletter_title` | `varchar(120)` | NULL |  |
+| `contact_email` | `varchar(320)` | NULL |  |
+| `published_at` | `timestamptz` | NULL | lần xuất bản đầu tiên |
+| `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
+| `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
+
+- **Check:** `accent_color ~ '^#[0-9a-f]{6}$'`, `cardinality(featured_artwork_ids) <= 12`
+
 ## 9. Bảng hạ tầng (có trong MỌI database)
 
 ### `outbox`
@@ -1355,9 +1393,9 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 | `identity.user.updated` | identity | social, catalog, crm (cập nhật projection) |
 | `identity.email_verification.requested` | identity | identity.mailer (gửi email xác minh qua SMTP; sau này chuyển sang social) |
 | `identity.password_reset.requested` | identity | identity.mailer (gửi email đặt lại mật khẩu qua SMTP; sau này chuyển sang social) |
-| `identity.seller_profile.upserted` | identity | catalog (seller_summaries), social (user_summaries), commerce (seller_summaries), crm (user_summaries.seller_slug) |
+| `identity.seller_profile.upserted` | identity | catalog (seller_summaries), social (user_summaries), commerce (seller_summaries), crm (user_summaries.seller_slug, seller_active) |
 | `catalog.artwork.published / updated / archived` | catalog | social (artwork_summaries), commerce (artwork_summaries: giá, tồn kho cho giỏ hàng), crm (artwork_summaries cho private view) |
-| `catalog.reservation.succeeded / failed` | catalog | commerce (giữ được hàng => tạo link thanh toán PayOS / VNPay; không giữ được => hủy đơn kèm lý do) |
+| `catalog.reservation.succeeded / failed` | catalog | commerce (giữ được hàng => tạo URL thanh toán VNPay / link PayOS; không giữ được => hủy đơn kèm lý do) |
 | `commerce.order.created` | commerce | catalog (tạo reservation) |
 | `commerce.order.paid` | commerce | catalog (confirm reservation), crm (thêm / cập nhật khách của từng seller trong đơn), social (thông báo seller + buyer) |
 | `commerce.order.cancelled` | commerce | catalog (release reservation), social (thông báo) |
@@ -1378,7 +1416,8 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 | `artwork_status` | draft \| published \| sold_out \| archived |
 | `campaign_status` | draft \| scheduled \| sending \| sent \| cancelled |
 | `collaborator_role` | editor \| viewer |
-| `contact_source` | manual \| purchase \| event \| inquiry \| import |
+| `contact_source` | manual \| purchase \| event \| inquiry \| import \| website |
+| `site_template` | classic \| gallery \| dark |
 | `contact_status` | active \| unsubscribed \| bounced |
 | `conversation_type` | direct \| group \| inquiry |
 | `delivery_status` | pending \| sent \| failed |
@@ -1430,10 +1469,10 @@ Các điểm thiết kế cần nhưng schema hiện tại chưa có. Khi làm t
 | `identity.seller_profiles.about jsonb {affiliations[], seen_at[], currently, invited_by}` | identity | Khối About Me: Affiliations, You might have seen me at, Currently, Invited by. |
 | `catalog.artwork_certificates(id, artwork_id, certificate_no, issued_at, issuer, file_url, verify_code)` | catalog | Trang 'Verified Certificates' — chứng nhận tác phẩm thật, có mã tra cứu công khai. |
 | `social.articles(id, author_id, type, title, slug, cover_url, body, published_at, read_minutes)` | social | Khối 'Weekly Editorial For You' (Blog / Spotlight) trên trang chủ app. |
-| `Thay 'Stripe Tap to Pay' và nhãn giá ETH trong Figma` | commerce | Dự án chỉ dùng PayOS + VND: màn 'Invoice Page / QR Code' dùng QR của PayOS; bỏ màn Tap to Pay. |
+| `Thay 'Stripe Tap to Pay' và nhãn giá ETH trong Figma` | commerce | Dự án chỉ dùng VND, thanh toán qua VNPay (cổng chính) / PayOS: màn 'Invoice Page / QR Code' dùng trang thanh toán của cổng; bỏ màn Tap to Pay. |
 
 ## 13. Luồng nghiệp vụ chính
 
-**Checkout (saga):** commerce tạo `orders` + `seller_orders` + `order_items` (`pending_payment`) → phát `commerce.order.created` → catalog tạo `artwork_reservations`, giảm `quantity_available` (thất bại → `catalog.reservation.failed` → commerce hủy đơn) → commerce tạo `payments` + payment link PayOS → webhook PayOS (verify chữ ký, log `payment_webhook_events`) → `payments.paid`, `orders.paid` → phát `commerce.order.paid` → catalog confirm reservation, crm cập nhật contact, social gửi thông báo. Hết `payment_expires_at` → `orders.cancelled` → catalog release reservation.
+**Checkout (saga):** commerce tạo `orders` + `seller_orders` + `order_items` (`pending_payment`) → phát `commerce.order.created` → catalog tạo `artwork_reservations`, giảm `quantity_available` (thất bại → `catalog.reservation.failed` → commerce hủy đơn) → commerce tạo `payments` + URL thanh toán VNPay (hoặc link PayOS) → IPN / return VNPay hoặc webhook PayOS (verify chữ ký, log `payment_webhook_events`) → `payments.paid`, `orders.paid` → phát `commerce.order.paid` → catalog confirm reservation, crm cập nhật contact, social gửi thông báo. Hết `payment_expires_at` → `orders.cancelled` → catalog release reservation.
 
 **Chi trả seller:** `seller_orders.delivered` → admin tạo `payouts` gom các seller_order chưa chi trả (`payout_items.seller_order_id` UNIQUE) → chuyển khoản → `payouts.paid`.

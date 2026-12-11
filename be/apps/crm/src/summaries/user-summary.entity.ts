@@ -20,6 +20,10 @@ export class UserSummary {
   @Column({ name: 'seller_slug', type: 'varchar', length: 80, nullable: true })
   sellerSlug!: string | null;
 
+  /** false khi tài khoản nghệ sĩ bị khóa => trang portfolio tạm ẩn. */
+  @Column({ name: 'seller_active', type: 'boolean', default: true })
+  sellerActive!: boolean;
+
   @Column({ name: 'updated_at', type: 'timestamptz' })
   updatedAt!: Date;
 }

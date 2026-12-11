@@ -16,6 +16,7 @@ export const SOURCE_LABEL: Record<ContactSource, string> = {
   event: 'Sự kiện',
   inquiry: 'Nhắn tin',
   import: 'Nhập file',
+  website: 'Trang portfolio',
 };
 
 export const CONTACT_STATUS_LABEL: Record<ContactStatus, string> = {

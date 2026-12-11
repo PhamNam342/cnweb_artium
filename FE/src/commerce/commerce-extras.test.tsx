@@ -9,7 +9,7 @@ import { ApiError } from '../lib/api';
 import type { User } from '../lib/types';
 import { CheckoutPage } from './CheckoutPage';
 import { InvoicePayPage } from './InvoicePayPage';
-import { InvoiceEditorPage } from './InvoicesPage';
+import { InvoiceEditorPage, InvoicesPage } from './InvoicesPage';
 import { OrderDetailPage } from './OrderDetailPage';
 import { PayoutsPage } from './PayoutsPage';
 import { PromotionsPage } from './PromotionsPage';
@@ -25,6 +25,7 @@ const m = vi.hoisted(() => ({
   promoCreate: vi.fn(),
   promoUpdate: vi.fn(),
   invGet: vi.fn(),
+  invList: vi.fn(),
   invCreate: vi.fn(),
   invUpdate: vi.fn(),
   invSend: vi.fn(),
@@ -58,6 +59,7 @@ vi.mock('./commerce-api', () => ({
     update: m.promoUpdate,
   },
   invoicesApi: {
+    list: m.invList,
     get: m.invGet,
     create: m.invCreate,
     update: m.invUpdate,
@@ -350,6 +352,61 @@ describe('Khuyến mãi (nghệ sĩ)', () => {
 describe('Hóa đơn', () => {
   beforeEach(() => {
     m.listMine.mockResolvedValue({ items: [{ id: 'w9', title: 'Hoa sen', price: 900_000 }] });
+  });
+
+  it('danh sách: thẻ tổng quan, tìm kiếm, quá hạn, sao chép link, bấm dòng mở hóa đơn', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    m.invList.mockResolvedValue({
+      items: [
+        invoice({ dueAt: '2020-01-01T00:00:00.000Z' }),
+        invoice({
+          id: 'i2',
+          invoiceNumber: 'INV-20261208-000002',
+          status: 'paid',
+          customerName: 'Anh Minh',
+          customerEmail: 'minh@example.com',
+          paidAt: new Date().toISOString(),
+        }),
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+      counts: { draft: 3, sent: 1, paid: 1, cancelled: 0 },
+      amounts: { draft: 0, sent: 1_500_000, paid: 1_500_000, cancelled: 0 },
+    });
+    renderAt(<InvoicesPage />, '/studio/invoices', '/studio/invoices', 'seller');
+    const pending = (await screen.findByText('Đang chờ khách trả')).parentElement!;
+    expect(pending).toHaveTextContent('1.500.000');
+    expect(pending).toHaveTextContent('1 hóa đơn đã gửi');
+    expect(screen.getByText('Bản nháp').parentElement).toHaveTextContent('3');
+    expect(screen.getByText(/Quá hạn/)).toBeInTheDocument();
+
+    // Tìm trên server (mọi trang), sau khi gõ xong.
+    await userEvent.type(screen.getByLabelText('Tìm hóa đơn'), ' minh ');
+    await waitFor(() =>
+      expect(m.invList).toHaveBeenLastCalledWith(
+        { status: undefined, q: 'minh', page: 1, pageSize: 20 },
+        expect.anything(),
+      ),
+    );
+    await userEvent.clear(screen.getByLabelText('Tìm hóa đơn'));
+    await waitFor(() =>
+      expect(m.invList).toHaveBeenLastCalledWith(
+        { status: undefined, q: '', page: 1, pageSize: 20 },
+        expect.anything(),
+      ),
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Sao chép link thanh toán INV-20261208-000001' }),
+    );
+    expect(writeText).toHaveBeenCalledWith('http://localhost:5173/invoices/i1');
+
+    await userEvent.click(screen.getByText('Anh Minh'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toContain('/studio/invoices/i2'),
+    );
   });
 
   it('lập hóa đơn: chọn tác phẩm điền sẵn mô tả + giá, lưu và gửi', async () => {

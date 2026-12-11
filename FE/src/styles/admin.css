@@ -30,38 +30,6 @@
   color: var(--c-text);
 }
 
-/* Ô số liệu (Figma "Statistic Card": số đậm + nhãn, nền #fafafa) */
-.admin-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 12px;
-}
-.admin-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 94px;
-  padding: 16px 12px;
-  border: 1px solid var(--c-outline);
-  border-radius: 16px;
-  background: #fafafa;
-  text-align: center;
-}
-.admin-tile__value {
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--c-black);
-  font-variant-numeric: tabular-nums;
-}
-.admin-tile__label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--c-text-2);
-}
-
 .admin-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
@@ -88,54 +56,6 @@
   gap: 8px;
   margin: 0;
   color: var(--c-text-2);
-}
-
-/* Biểu đồ (Figma "Sales Statistics": nền xám nhạt, lưới mờ, dữ liệu xanh) */
-.admin-chart {
-  margin: 0;
-  padding: 16px;
-  border: 1px solid var(--c-outline);
-  border-radius: 24px;
-  background: var(--c-surface-low);
-}
-.admin-chart__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 8px;
-  font-size: 12px;
-}
-.admin-chart__title {
-  font-weight: 600;
-  color: var(--c-text);
-}
-.admin-chart__value {
-  color: var(--c-text-2);
-  font-variant-numeric: tabular-nums;
-}
-.admin-chart__svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.admin-chart__grid {
-  stroke: rgba(0, 0, 0, 0.06);
-  stroke-width: 1;
-}
-.admin-chart__base {
-  stroke: #9a9ab0;
-  stroke-width: 1;
-}
-.admin-chart__tick {
-  font-size: 11px;
-  fill: var(--c-text-2);
-}
-.admin-chart__bar {
-  fill: var(--c-primary);
-}
-.admin-chart__bar[data-active] {
-  fill: var(--c-primary-hover);
 }
 
 .admin-facts {

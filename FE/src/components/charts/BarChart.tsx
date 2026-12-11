@@ -36,18 +36,18 @@ export function BarChart({
   const h = hover !== null ? data[hover] : null;
 
   return (
-    <figure className="admin-chart" aria-labelledby={`${id}-t`}>
-      <figcaption className="admin-chart__head">
-        <span id={`${id}-t`} className="admin-chart__title">
+    <figure className="chart" aria-labelledby={`${id}-t`}>
+      <figcaption className="chart__head">
+        <span id={`${id}-t`} className="chart__title">
           {title}
         </span>
-        <span className="admin-chart__value" aria-live="polite">
+        <span className="chart__value" aria-live="polite">
           {h ? `${shortDate(h.date)}: ${format(h.value)}` : `Tổng: ${format(total)}`}
         </span>
       </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="admin-chart__svg"
+        className="chart__svg"
         role="img"
         aria-label={`${title}, tổng ${format(total)}`}
         onMouseLeave={() => setHover(null)}
@@ -59,9 +59,9 @@ export function BarChart({
               x2={W - 8}
               y1={y(t)}
               y2={y(t)}
-              className={t === 0 ? 'admin-chart__base' : 'admin-chart__grid'}
+              className={t === 0 ? 'chart__base' : 'chart__grid'}
             />
-            <text x={padL - 8} y={y(t) + 4} className="admin-chart__tick" textAnchor="end">
+            <text x={padL - 8} y={y(t) + 4} className="chart__tick" textAnchor="end">
               {compact(t)}
             </text>
           </g>
@@ -84,7 +84,7 @@ export function BarChart({
               {d.value > 0 && (
                 <path
                   d={roundedTop(x, top, barW, bh, Math.min(4, barW / 2, bh))}
-                  className="admin-chart__bar"
+                  className="chart__bar"
                   data-active={hover === i || undefined}
                   pointerEvents="none"
                 />
@@ -93,7 +93,7 @@ export function BarChart({
                 <text
                   x={padL + i * step + step / 2}
                   y={H - 6}
-                  className="admin-chart__tick"
+                  className="chart__tick"
                   textAnchor="middle"
                 >
                   {shortDate(d.date)}

@@ -39,6 +39,12 @@ import { PrivateViewsService } from './private-views/private-views.service';
 import { Segment, SegmentMember } from './segments/segment.entity';
 import { SegmentsController } from './segments/segments.controller';
 import { SegmentsService } from './segments/segments.service';
+import { PortfolioSite } from './sites/portfolio-site.entity';
+import {
+  MySiteController,
+  PublicSiteController,
+} from './sites/sites.controller';
+import { SitesService } from './sites/sites.service';
 import { ArtworkSummary } from './summaries/artwork-summary.entity';
 import { UserSummary } from './summaries/user-summary.entity';
 import { ContactSyncService } from './sync/contact-sync.service';
@@ -67,6 +73,7 @@ import { CrmEventsConsumer } from './sync/crm-events.consumer';
       PrivateView,
       PrivateViewArtwork,
       PrivateViewInvitee,
+      PortfolioSite,
     ]),
     OutboxModule,
     CommonAuthModule,
@@ -81,6 +88,8 @@ import { CrmEventsConsumer } from './sync/crm-events.consumer';
     TrackingController,
     PrivateViewsController,
     PublicPrivateViewController,
+    MySiteController,
+    PublicSiteController,
   ],
   providers: [
     CrmLinks,
@@ -91,6 +100,7 @@ import { CrmEventsConsumer } from './sync/crm-events.consumer';
     CampaignsService,
     CampaignWorker,
     PrivateViewsService,
+    SitesService,
     ContactSyncService,
     CrmEventsConsumer,
     { provide: APP_GUARD, useClass: ThrottlerGuard },

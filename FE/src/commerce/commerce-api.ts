@@ -79,13 +79,25 @@ export const promotionsApi = {
     api<PromotionPreview>('/promotions/preview', { body: { code, items } }),
 };
 
-export type InvoicePage = Page<Invoice> & { counts: Record<InvoiceStatus, number> };
+export type InvoicePage = Page<Invoice> & {
+  counts: Record<InvoiceStatus, number>;
+  /** Tổng tiền theo trạng thái (toàn bộ hóa đơn của nghệ sĩ, không theo trang) */
+  amounts: Record<InvoiceStatus, number>;
+};
 
 export const invoicesApi = {
-  list: (status: InvoiceStatus | undefined, page = 1, signal?: AbortSignal) =>
+  list: (
+    p: { status?: InvoiceStatus; q?: string; page?: number; pageSize?: number },
+    signal?: AbortSignal,
+  ) =>
     api<InvoicePage>('/invoices', {
       signal,
-      query: { status, page: String(page), pageSize: '20' },
+      query: {
+        status: p.status,
+        q: p.q || undefined,
+        page: String(p.page ?? 1),
+        pageSize: String(p.pageSize ?? 20),
+      },
     }),
   get: (id: string, signal?: AbortSignal) => api<Invoice>(`/invoices/${id}`, { signal }),
   create: (body: InvoiceInput) => api<Invoice>('/invoices', { body }),
