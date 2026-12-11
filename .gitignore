@@ -16,6 +16,8 @@ out/
 .env.*
 !.env.example
 !.env.*.example
+# Bí mật production cho docker-compose.prod.yml (mẫu: production.env.example)
+production.env
 
 # Logs
 *.log

@@ -59,8 +59,8 @@ const PROVIDERS = ['auto', 'payos', 'vnpay', 'mock'] as const;
 type ProviderSetting = (typeof PROVIDERS)[number];
 
 /**
- * Thanh toán đơn hàng qua PayOS hoặc VNPay, hoặc giả lập khi chưa có khóa (PAYMENT_MOCK_ENABLED).
- * Chọn cổng bằng PAYMENT_PROVIDER (auto: PayOS nếu đủ khóa, rồi VNPay, rồi giả lập).
+ * Thanh toán đơn hàng qua VNPay (cổng chính) hoặc PayOS, hoặc giả lập khi chưa có khóa (PAYMENT_MOCK_ENABLED).
+ * Chọn cổng bằng PAYMENT_PROVIDER (auto: VNPay nếu đủ khóa, rồi PayOS, rồi giả lập).
  * Link thanh toán chỉ được tạo SAU KHI catalog đã giữ hàng (catalog.reservation.succeeded).
  */
 @Injectable()
@@ -99,8 +99,8 @@ export class PaymentsService {
       case 'mock':
         return this.mockAllowed ? 'mock' : 'disabled';
       default:
-        if (this.payos.enabled) return 'payos';
         if (this.vnpay.enabled) return 'vnpay';
+        if (this.payos.enabled) return 'payos';
         return this.mockAllowed ? 'mock' : 'disabled';
     }
   }
@@ -108,7 +108,7 @@ export class PaymentsService {
   assertAvailable(): void {
     if (this.mode === 'disabled') {
       throw new ServiceUnavailableException(
-        'Chưa cấu hình cổng thanh toán (PayOS / VNPay)',
+        'Chưa cấu hình cổng thanh toán (VNPay / PayOS)',
       );
     }
   }

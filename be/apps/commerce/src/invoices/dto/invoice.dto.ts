@@ -94,4 +94,13 @@ export class InvoiceListQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(['draft', 'sent', 'paid', 'cancelled'])
   status?: 'draft' | 'sent' | 'paid' | 'cancelled';
+
+  /** Tìm theo số hóa đơn, tên hoặc email khách (không phân biệt hoa thường). */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }

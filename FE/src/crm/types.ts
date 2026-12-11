@@ -5,7 +5,7 @@ export interface Page<T> {
   pageSize: number;
 }
 
-export type ContactSource = 'manual' | 'purchase' | 'event' | 'inquiry' | 'import';
+export type ContactSource = 'manual' | 'purchase' | 'event' | 'inquiry' | 'import' | 'website';
 export type ContactStatus = 'active' | 'unsubscribed' | 'bounced';
 
 export interface Contact {

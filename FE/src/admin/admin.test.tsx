@@ -17,7 +17,7 @@ import type {
 } from './admin-api';
 import { AdminPage } from './AdminPage';
 import { AdminUserPage } from './AdminUserPage';
-import { compact, niceMax, shortDate } from './chart-utils';
+import { compact, niceMax, shortDate } from '../components/charts/chart-utils';
 
 const u = vi.hoisted(() => ({
   list: vi.fn(),

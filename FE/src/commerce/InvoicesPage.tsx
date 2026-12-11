@@ -1,11 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { artworksApi } from '../artworks/artworks-api';
+import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
+import { Pager } from '../crm/ui';
 import { invoicesApi, type InvoicePage } from './commerce-api';
 import { formatDate, formatDateTime, INVOICE_LABEL, vnd } from './labels';
 import { MoneyInput } from './MoneyInput';
 import type { Invoice, InvoiceInput, InvoiceStatus } from './types';
+
+const INVOICE_PAGE_SIZE = 20;
 
 const TABS: { id: InvoiceStatus | 'all'; label: string }[] = [
   { id: 'all', label: 'Tất cả' },
@@ -17,20 +21,58 @@ const TABS: { id: InvoiceStatus | 'all'; label: string }[] = [
 
 /** Hóa đơn bán nhanh của nghệ sĩ: lập, gửi link cho khách, theo dõi thanh toán. */
 export function InvoicesPage() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<InvoiceStatus | 'all'>('all');
   const [data, setData] = useState<InvoicePage | null>(null);
+  const [now, setNow] = useState(0);
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Gõ xong 300ms mới tìm (tìm trên server, mọi trang).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(query.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [query]);
 
   useEffect(() => {
     const ctrl = new AbortController();
     invoicesApi
-      .list(tab === 'all' ? undefined : tab, 1, ctrl.signal)
-      .then(setData, (e: unknown) => {
-        if (!ctrl.signal.aborted)
-          setError(e instanceof ApiError ? e.message : 'Không tải được hóa đơn');
-      });
+      .list(
+        { status: tab === 'all' ? undefined : tab, q: search, page, pageSize: INVOICE_PAGE_SIZE },
+        ctrl.signal,
+      )
+      .then(
+        (res) => {
+          setData(res);
+          setNow(Date.now());
+          setError(null);
+        },
+        (e: unknown) => {
+          if (!ctrl.signal.aborted)
+            setError(e instanceof ApiError ? e.message : 'Không tải được hóa đơn');
+        },
+      );
     return () => ctrl.abort();
-  }, [tab]);
+  }, [tab, search, page]);
+
+  async function copyLink(inv: Invoice) {
+    try {
+      await navigator.clipboard.writeText(inv.payUrl);
+      setCopied(inv.id);
+      setTimeout(() => setCopied((c) => (c === inv.id ? null : c)), 1500);
+    } catch {
+      setError('Trình duyệt không cho sao chép, hãy mở hóa đơn để copy link');
+    }
+  }
+
+  const q = search;
+  const rows = data?.items ?? [];
 
   return (
     <div className="commerce-page">
@@ -43,26 +85,67 @@ export function InvoicesPage() {
           </p>
         </div>
         <Link to="/studio/invoices/new" className="btn btn--primary">
+          <Icon name="plus" size={16} aria-hidden />
           Tạo hóa đơn
         </Link>
       </header>
-      <div className="tabs" role="tablist" aria-label="Trạng thái hóa đơn">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-            {t.id !== 'all' && data && data.counts[t.id] > 0 && (
-              <span className="tab__count">{data.counts[t.id]}</span>
-            )}
-          </button>
-        ))}
+
+      {data && (
+        <div className="stat-grid stat-grid--3">
+          <div className="stat-card stat-card--main">
+            <span>Đang chờ khách trả</span>
+            <strong>{vnd(data.amounts.sent)}</strong>
+            <small>{data.counts.sent} hóa đơn đã gửi</small>
+          </div>
+          <div className="stat-card">
+            <span>Đã thu</span>
+            <strong>{vnd(data.amounts.paid)}</strong>
+            <small>{data.counts.paid} hóa đơn</small>
+          </div>
+          <div className="stat-card">
+            <span>Bản nháp</span>
+            <strong>{data.counts.draft}</strong>
+            <small>Chưa gửi cho khách</small>
+          </div>
+        </div>
+      )}
+
+      <div className="list-toolbar">
+        <div className="tabs" role="tablist" aria-label="Trạng thái hóa đơn">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              className="tab"
+              aria-selected={tab === t.id}
+              onClick={() => {
+                setTab(t.id);
+                setPage(1);
+              }}
+            >
+              {t.label}
+              {t.id !== 'all' && data && data.counts[t.id] > 0 && (
+                <span className={t.id === 'sent' ? 'tab__count' : 'tab__count tab__count--muted'}>
+                  {data.counts[t.id]}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <label className="list-search">
+          <Icon name="search" size={16} aria-hidden />
+          <input
+            type="search"
+            className="input input--search"
+            placeholder="Tìm số hóa đơn, tên hoặc email khách"
+            aria-label="Tìm hóa đơn"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
       </div>
+
       {error && (
         <p className="alert alert--error" role="alert">
           {error}
@@ -70,49 +153,116 @@ export function InvoicesPage() {
       )}
       {!data ? (
         <p className="field__hint">Đang tải…</p>
-      ) : data.items.length === 0 ? (
-        <div className="empty">
-          <p className="empty__title">Chưa có hóa đơn nào.</p>
+      ) : rows.length === 0 ? (
+        <div className="empty invoice-empty">
+          <Icon name="invoice" size={32} aria-hidden />
+          <p className="empty__title">
+            {q ? 'Không có hóa đơn nào khớp tìm kiếm.' : 'Chưa có hóa đơn nào.'}
+          </p>
+          {!q && tab === 'all' && (
+            <Link to="/studio/invoices/new" className="btn btn--outline btn--sm">
+              Lập hóa đơn đầu tiên
+            </Link>
+          )}
         </div>
       ) : (
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table invoice-table">
             <thead>
               <tr>
-                <th>Số hóa đơn</th>
+                <th>Hóa đơn</th>
                 <th>Khách</th>
-                <th>Tổng</th>
                 <th>Ngày</th>
+                <th className="num">Tổng</th>
                 <th>Trạng thái</th>
+                <th aria-label="Thao tác" />
               </tr>
             </thead>
             <tbody>
-              {data.items.map((i) => (
-                <tr key={i.id}>
-                  <td>
-                    <Link to={`/studio/invoices/${i.id}`}>
-                      <strong>{i.invoiceNumber}</strong>
-                    </Link>
-                  </td>
-                  <td>
-                    {i.customerName}
-                    <small className="cell-sub">{i.customerEmail}</small>
-                  </td>
-                  <td>{vnd(i.totalAmount)}</td>
-                  <td>{formatDate(i.paidAt ?? i.sentAt ?? i.createdAt)}</td>
-                  <td>
-                    <span className="status-pill" data-status={i.status}>
-                      {INVOICE_LABEL[i.status]}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {rows.map((i) => {
+                const overdue =
+                  i.status === 'sent' && !!i.dueAt && now > 0 && new Date(i.dueAt).getTime() < now;
+                const open = () => navigate(`/studio/invoices/${i.id}`);
+                return (
+                  <tr key={i.id} className="row-link" onClick={open}>
+                    <td>
+                      <Link
+                        to={`/studio/invoices/${i.id}`}
+                        className="invoice-no"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {i.invoiceNumber}
+                      </Link>
+                      <small className="cell-sub">
+                        {i.items.length} mục · {i.items[0]?.description ?? ''}
+                      </small>
+                    </td>
+                    <td>
+                      <div className="person-cell">
+                        <span className="avatar-initial" aria-hidden>
+                          {i.customerName.trim().charAt(0).toUpperCase()}
+                        </span>
+                        <div>
+                          {i.customerName}
+                          <small className="cell-sub">{i.customerEmail}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="nowrap">
+                      {dateLabel(i)}
+                      {i.dueAt && i.status === 'sent' && (
+                        <small className={overdue ? 'cell-sub cell-sub--danger' : 'cell-sub'}>
+                          {overdue ? 'Quá hạn ' : 'Hạn '}
+                          {formatDate(i.dueAt)}
+                        </small>
+                      )}
+                    </td>
+                    <td className="num">
+                      <strong>{vnd(i.totalAmount)}</strong>
+                      {i.discountAmount > 0 && (
+                        <small className="cell-sub">Giảm {vnd(i.discountAmount)}</small>
+                      )}
+                    </td>
+                    <td>
+                      <span className="status-pill" data-status={i.status}>
+                        {INVOICE_LABEL[i.status]}
+                      </span>
+                    </td>
+                    <td className="row-actions">
+                      {i.status === 'sent' && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Sao chép link thanh toán"
+                          aria-label={`Sao chép link thanh toán ${i.invoiceNumber}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void copyLink(i);
+                          }}
+                        >
+                          <Icon name={copied === i.id ? 'check' : 'link'} size={16} aria-hidden />
+                        </button>
+                      )}
+                      <Icon name="chevronRight" size={16} className="row-chevron" aria-hidden />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
+      {data && (
+        <Pager page={page} pageSize={INVOICE_PAGE_SIZE} total={data.total} onPage={setPage} />
+      )}
     </div>
   );
+}
+
+function dateLabel(i: Invoice): string {
+  if (i.paidAt) return `Thu ${formatDate(i.paidAt)}`;
+  if (i.sentAt) return `Gửi ${formatDate(i.sentAt)}`;
+  return `Tạo ${formatDate(i.createdAt)}`;
 }
 
 interface Row {

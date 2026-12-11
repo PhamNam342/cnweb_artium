@@ -10,8 +10,9 @@ process.env.CLOUDINARY_API_KEY = '000000000000000';
 process.env.CLOUDINARY_API_SECRET = 'e2e-cloudinary-secret';
 process.env.CLOUDINARY_FOLDER = 'artium';
 
-import { configureServiceApp } from '@app/common';
+import { configureServiceApp, UserRole } from '@app/common';
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -29,6 +30,10 @@ interface StatsBody {
 describe('Artwork stats (e2e)', () => {
   let app: INestApplication<App>;
   let ds: DataSource;
+  let jwt: JwtService;
+  const bearer = (id: string, role: UserRole) => ({
+    Authorization: `Bearer ${jwt.sign({ sub: id, email: `${id}@t.test`, role, ev: true })}`,
+  });
   const sellerIds: string[] = [];
 
   const createSeller = async (slug: string) => {
@@ -52,6 +57,7 @@ describe('Artwork stats (e2e)', () => {
     configureServiceApp(app, 'Catalog');
     await app.init();
     ds = app.get(DataSource);
+    jwt = app.get(JwtService);
   });
 
   afterAll(async () => {
@@ -119,5 +125,74 @@ describe('Artwork stats (e2e)', () => {
 
     await http().get('/api/artworks/stats').expect(400);
     await http().get('/api/artworks/stats?sellerSlug=   ').expect(400);
+  });
+
+  it('Summary của nghệ sĩ: đếm lượt xem (không tính chủ), theo trạng thái, theo ngày, xem nhiều nhất', async () => {
+    const sellerId = await createSeller(`artist-summary-${Date.now()}`);
+    const viewer = randomUUID();
+    const [a] = await ds.query<{ id: string }[]>(
+      `INSERT INTO artworks (seller_id, title, status, listing_type, like_count, comment_count)
+       VALUES ($1, 'Được xem', 'published', 'for_sale', 3, 2) RETURNING id`,
+      [sellerId],
+    );
+    const [b] = await ds.query<{ id: string }[]>(
+      `INSERT INTO artworks (seller_id, title, status, listing_type)
+       VALUES ($1, 'Ít xem', 'published', 'for_sale') RETURNING id`,
+      [sellerId],
+    );
+    await ds.query(
+      `INSERT INTO artworks (seller_id, title, status, listing_type)
+       VALUES ($1, 'Nháp', 'draft', 'for_sale'), ($1, 'Hết', 'sold_out', 'for_sale')`,
+      [sellerId],
+    );
+
+    await http().get(`/api/artworks/${a.id}`).expect(200);
+    await http().get(`/api/artworks/${a.id}`).expect(200);
+    await http()
+      .get(`/api/artworks/${a.id}`)
+      .set(bearer(viewer, UserRole.Collector))
+      .expect(200);
+    await http().get(`/api/artworks/${b.id}`).expect(200);
+    // Chủ tác phẩm xem không được tính.
+    await http()
+      .get(`/api/artworks/${a.id}`)
+      .set(bearer(sellerId, UserRole.Seller))
+      .expect(200);
+
+    await http()
+      .get('/api/artworks/mine/summary')
+      .set(bearer(viewer, UserRole.Collector))
+      .expect(403);
+    const res = await http()
+      .get('/api/artworks/mine/summary?days=7')
+      .set(bearer(sellerId, UserRole.Seller))
+      .expect(200);
+    const body = res.body as {
+      counts: Record<string, number>;
+      totalViews: number;
+      viewsInPeriod: number;
+      totalLikes: number;
+      daily: { views: number }[];
+      topViewed: { id: string; views: number }[];
+    };
+    expect(body.counts).toEqual({
+      total: 4,
+      published: 2,
+      soldOut: 1,
+      drafts: 1,
+      hidden: 0,
+    });
+    expect(body.totalViews).toBe(4);
+    expect(body.viewsInPeriod).toBe(4);
+    expect(body.totalLikes).toBe(3);
+    expect(body.daily).toHaveLength(7);
+    expect(body.topViewed.map((x) => [x.id, x.views])).toEqual([
+      [a.id, 3],
+      [b.id, 1],
+    ]);
+    await http()
+      .get('/api/artworks/mine/summary?days=400')
+      .set(bearer(sellerId, UserRole.Seller))
+      .expect(400);
   });
 });

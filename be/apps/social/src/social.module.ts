@@ -12,6 +12,7 @@ import { CommentsModule } from './comments/comments.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { EventsModule } from './events/events.module';
 import { ReportsModule } from './reports/reports.module';
+import { SocialStatsModule } from './social-stats/social-stats.module';
 import { FollowsModule } from './follows/follows.module';
 import { MomentsModule } from './moments/moments.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -41,6 +42,7 @@ import { TargetsModule } from './targets/targets.module';
     ConversationsModule,
     EventsModule,
     ReportsModule,
+    SocialStatsModule,
     FollowsModule,
     MomentsModule,
     ReactionsModule,

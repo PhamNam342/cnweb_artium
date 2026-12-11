@@ -8,6 +8,7 @@ import { AdminArtworksController } from '../admin/admin-artworks.controller';
 import { ArtworksController } from './artworks.controller';
 import { ArtworksService } from './artworks.service';
 import { ArtworkImage } from './entities/artwork-image.entity';
+import { ArtworkViewDay } from './entities/artwork-view-day.entity';
 import { ArtworkReservation } from './entities/artwork-reservation.entity';
 import { Artwork } from './entities/artwork.entity';
 
@@ -22,6 +23,7 @@ import { Artwork } from './entities/artwork.entity';
       Tag,
       ArtworkFolder,
       SellerSummary,
+      ArtworkViewDay,
     ]),
   ],
   controllers: [ArtworksController, AdminArtworksController],

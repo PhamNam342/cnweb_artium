@@ -15,6 +15,8 @@ export enum ContactSource {
   Event = 'event',
   Inquiry = 'inquiry',
   Import = 'import',
+  /** Đăng ký nhận bản tin trên trang portfolio. */
+  Website = 'website',
 }
 
 export enum ContactStatus {

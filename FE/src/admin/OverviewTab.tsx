@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { vnd } from '../commerce/labels';
 import { Icon, type IconName } from '../components/Icon';
-import { ApiError } from '../lib/api';
 import {
   adminStatsApi,
   adminUsersApi,
@@ -13,29 +12,13 @@ import {
   type SalesStats,
   type UserStats,
 } from './admin-api';
-import { BarChart } from './BarChart';
-import { compact } from './chart-utils';
+import { BarChart } from '../components/charts/BarChart';
+import { compact } from '../components/charts/chart-utils';
+import { StatPlaceholder, StatTile } from '../components/charts/StatTile';
+import { ok, useStat } from '../components/charts/use-stat';
 
 const PERIODS = [7, 30, 90] as const;
 type Period = (typeof PERIODS)[number];
-
-type Loaded<T> = { data: T } | { error: string } | null;
-
-function useStat<T>(load: (days: number, s: AbortSignal) => Promise<T>, days: number) {
-  const [v, setV] = useState<Loaded<T>>(null);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    load(days, ctrl.signal).then(
-      (data) => setV({ data }),
-      (e: unknown) => {
-        if (!ctrl.signal.aborted)
-          setV({ error: e instanceof ApiError ? e.message : 'Không tải được số liệu' });
-      },
-    );
-    return () => ctrl.abort();
-  }, [load, days]);
-  return v;
-}
 
 const loadSales = (d: number, s: AbortSignal) => adminStatsApi.sales(d, s);
 const loadUsers = (d: number, s: AbortSignal) => adminUsersApi.stats(d, s);
@@ -111,35 +94,39 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
         <span className="ev-muted">Tính cả hôm nay, theo giờ Việt Nam</span>
       </div>
 
-      <section className="admin-tiles" aria-label="Chỉ số chính">
-        <Tile
+      <section className="stat-tiles" aria-label="Chỉ số chính">
+        <StatTile
           label="Doanh thu sàn (GMV)"
           value={S && compactVnd(S.gmv)}
           title={S && vnd(S.gmv)}
           state={sales}
         />
-        <Tile
+        <StatTile
           label="Đơn đã thanh toán"
           value={S && S.paidOrders.toLocaleString('vi-VN')}
           state={sales}
         />
-        <Tile
+        <StatTile
           label="Phí sàn thu được"
           value={S && compactVnd(S.platformFee)}
           title={S && vnd(S.platformFee)}
           state={sales}
         />
-        <Tile
+        <StatTile
           label="Người dùng mới"
           value={U && U.newInPeriod.toLocaleString('vi-VN')}
           state={users}
         />
-        <Tile
+        <StatTile
           label="Tác phẩm mới đăng"
           value={A && A.newInPeriod.toLocaleString('vi-VN')}
           state={artworks}
         />
-        <Tile label="Báo cáo đang mở" value={R && R.open.toLocaleString('vi-VN')} state={reports} />
+        <StatTile
+          label="Báo cáo đang mở"
+          value={R && R.open.toLocaleString('vi-VN')}
+          state={reports}
+        />
       </section>
 
       <div className="admin-grid">
@@ -168,14 +155,14 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
               </dl>
             </>
           ) : (
-            <Placeholder state={sales} />
+            <StatPlaceholder state={sales} />
           )}
         </section>
 
         <section className="crm-card admin-card">
           <h2 className="admin-card__title">Việc cần xử lý</h2>
           {!U && !R && !S ? (
-            <Placeholder state={sales ?? users} />
+            <StatPlaceholder state={sales ?? users} />
           ) : todos.length === 0 ? (
             <p className="admin-empty">
               <Icon name="check" size={20} aria-hidden /> Không có việc nào đang chờ.
@@ -238,7 +225,7 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
               </dl>
             </>
           ) : (
-            <Placeholder state={users} />
+            <StatPlaceholder state={users} />
           )}
         </section>
 
@@ -266,7 +253,7 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
               </ol>
             )
           ) : (
-            <Placeholder state={sales} />
+            <StatPlaceholder state={sales} />
           )}
           {A && (
             <dl className="admin-facts">
@@ -311,41 +298,6 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
   );
 }
 
-function ok<T>(v: Loaded<T>): T | null {
-  return v && 'data' in v ? v.data : null;
-}
-
 function compactVnd(n: number): string {
   return `${compact(n)} ₫`;
-}
-
-function Tile({
-  label,
-  value,
-  title,
-  state,
-}: {
-  label: string;
-  value: string | null;
-  title?: string | null;
-  state: Loaded<unknown>;
-}) {
-  return (
-    <div className="admin-tile" title={title ?? undefined}>
-      <strong className="admin-tile__value">
-        {value ?? (state && 'error' in state ? '—' : '…')}
-      </strong>
-      <span className="admin-tile__label">{label}</span>
-    </div>
-  );
-}
-
-function Placeholder({ state }: { state: Loaded<unknown> }) {
-  if (state && 'error' in state)
-    return (
-      <p className="alert alert--error" role="alert">
-        {state.error}
-      </p>
-    );
-  return <p className="field__hint">Đang tải…</p>;
 }

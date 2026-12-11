@@ -70,6 +70,31 @@ export type AdminArtworkView = ArtworkResponse & {
   sellerActive: boolean;
 };
 
+export interface SellerArtworkSummary {
+  days: number;
+  counts: {
+    total: number;
+    published: number;
+    soldOut: number;
+    drafts: number;
+    hidden: number;
+  };
+  totalViews: number;
+  totalLikes: number;
+  totalComments: number;
+  viewsInPeriod: number;
+  daily: { date: string; views: number }[];
+  topViewed: {
+    id: string;
+    title: string;
+    status: string;
+    coverImageUrl: string | null;
+    views: number;
+    likes: number;
+    comments: number;
+  }[];
+}
+
 export interface ArtworkAdminStats {
   total: number;
   public: number;
@@ -388,6 +413,7 @@ export class ArtworksService {
     if (!a || (!isOwner && !(await this.isVisible(a)))) {
       throw new NotFoundException('Không tìm thấy tác phẩm');
     }
+    if (!isOwner) await this.countView(a);
     const [res] = await this.hydrate([a], isOwner);
     return res;
   }
@@ -518,6 +544,110 @@ export class ArtworksService {
     if (errors.length) {
       throw new UnprocessableEntityException({ message: errors[0], errors });
     }
+  }
+
+  /* ------------------------------------------------------------ thống kê của nghệ sĩ */
+
+  /** +1 lượt xem (tổng + theo ngày giờ Việt Nam). */
+  private async countView(a: Artwork): Promise<void> {
+    await this.dataSource.query(
+      `WITH v AS (
+         INSERT INTO artwork_view_days (artwork_id, day, seller_id, views)
+         VALUES ($1, (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date, $2, 1)
+         ON CONFLICT (artwork_id, day) DO UPDATE SET views = artwork_view_days.views + 1
+         RETURNING 1)
+       UPDATE artworks SET view_count = view_count + 1 WHERE id = $1`,
+      [a.id, a.sellerId],
+    );
+    a.viewCount += 1;
+  }
+
+  /** Trang Summary: số tác phẩm theo trạng thái, lượt xem theo ngày, tác phẩm được xem nhiều nhất. */
+  async sellerSummary(
+    user: AuthUser,
+    days = 30,
+  ): Promise<SellerArtworkSummary> {
+    const [c] = await this.dataSource.query<
+      {
+        total: number;
+        published: number;
+        sold_out: number;
+        drafts: number;
+        hidden: number;
+        views: number;
+        likes: number;
+        comments: number;
+      }[]
+    >(
+      `SELECT count(*) FILTER (WHERE status <> 'archived')::int AS total,
+              count(*) FILTER (WHERE status = 'published')::int AS published,
+              count(*) FILTER (WHERE status = 'sold_out')::int AS sold_out,
+              count(*) FILTER (WHERE status = 'draft')::int AS drafts,
+              count(*) FILTER (WHERE moderation_hidden_at IS NOT NULL)::int AS hidden,
+              COALESCE(SUM(view_count), 0)::int AS views,
+              COALESCE(SUM(like_count), 0)::int AS likes,
+              COALESCE(SUM(comment_count), 0)::int AS comments
+         FROM artworks WHERE seller_id = $1 AND deleted_at IS NULL`,
+      [user.id],
+    );
+    const daily = await this.dataSource.query<
+      { date: string; views: number }[]
+    >(
+      `SELECT to_char(g.d, 'YYYY-MM-DD') AS date, COALESCE(SUM(v.views), 0)::int AS views
+         FROM generate_series(
+                (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - ($2::int - 1),
+                (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
+                interval '1 day') AS g(d)
+         LEFT JOIN artwork_view_days v ON v.seller_id = $1 AND v.day = g.d
+        GROUP BY g.d ORDER BY g.d`,
+      [user.id, days],
+    );
+    const topRows = await this.dataSource.query<
+      { artwork_id: string; views: number }[]
+    >(
+      `SELECT v.artwork_id, SUM(v.views)::int AS views
+         FROM artwork_view_days v JOIN artworks a ON a.id = v.artwork_id AND a.deleted_at IS NULL
+        WHERE v.seller_id = $1
+          AND v.day >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - ($2::int - 1)
+        GROUP BY v.artwork_id ORDER BY views DESC LIMIT 5`,
+      [user.id, days],
+    );
+    const rows = topRows.length
+      ? await this.artworks.find({
+          where: { id: In(topRows.map((r) => r.artwork_id)) },
+        })
+      : [];
+    const views = await this.hydrate(rows, true);
+    const byId = new Map(views.map((v) => [v.id, v]));
+    return {
+      days,
+      counts: {
+        total: c.total,
+        published: c.published,
+        soldOut: c.sold_out,
+        drafts: c.drafts,
+        hidden: c.hidden,
+      },
+      totalViews: c.views,
+      totalLikes: c.likes,
+      totalComments: c.comments,
+      viewsInPeriod: daily.reduce((n, d) => n + d.views, 0),
+      daily,
+      topViewed: topRows
+        .filter((r) => byId.has(r.artwork_id))
+        .map((r) => {
+          const a = byId.get(r.artwork_id)!;
+          return {
+            id: a.id,
+            title: a.title,
+            status: a.status,
+            coverImageUrl: a.coverImage?.thumbUrl ?? null,
+            views: r.views,
+            likes: a.likeCount,
+            comments: a.commentCount,
+          };
+        }),
+    };
   }
 
   /* ------------------------------------------------------------ quản trị */

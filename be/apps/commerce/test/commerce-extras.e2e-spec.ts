@@ -97,6 +97,7 @@ describe('Commerce mở rộng (e2e)', () => {
   const buyer2: U = { id: randomUUID(), role: UserRole.Collector };
   const seller: U = { id: randomUUID(), role: UserRole.Seller };
   const seller2: U = { id: randomUUID(), role: UserRole.Seller };
+  const seller3: U = { id: randomUUID(), role: UserRole.Seller };
   const admin: U = { id: randomUUID(), role: UserRole.Admin };
   const artworks: string[] = [];
   const codes: string[] = [];
@@ -168,13 +169,14 @@ describe('Commerce mở rộng (e2e)', () => {
     results = app.get(ReservationResultsConsumer);
     await ds.query(
       `INSERT INTO seller_summaries (seller_id, display_name, slug, avatar_url, updated_at)
-       VALUES ($1, 'Nghệ sĩ X', 'nghe-si-x', NULL, now()), ($2, 'Nghệ sĩ Y', 'nghe-si-y', NULL, now())`,
-      [seller.id, seller2.id],
+       VALUES ($1, 'Nghệ sĩ X', 'nghe-si-x', NULL, now()), ($2, 'Nghệ sĩ Y', 'nghe-si-y', NULL, now()),
+              ($3, 'Nghệ sĩ Z', 'nghe-si-z', NULL, now())`,
+      [seller.id, seller2.id, seller3.id],
     );
   });
 
   afterAll(async () => {
-    const sellers = [seller.id, seller2.id];
+    const sellers = [seller.id, seller2.id, seller3.id];
     const users = [buyer.id, buyer2.id];
     const orderIds = (
       await ds.query<{ id: string }[]>(
@@ -675,8 +677,30 @@ describe('Commerce mở rộng (e2e)', () => {
         await http().get('/api/invoices').set(t(seller)).expect(200)
       ).body as {
         counts: Record<string, number>;
+        amounts: Record<string, number>;
       };
       expect(list.counts).toMatchObject({ paid: 1, cancelled: 1 });
+      expect(list.amounts).toMatchObject({ paid: 2_100_000, sent: 0 });
+
+      // Tìm theo tên / email khách (không phân biệt hoa thường), số hóa đơn; ký tự % được thoát.
+      type ListBody = { items: { id: string }[]; total: number };
+      const find = async (q: string) =>
+        (
+          await http()
+            .get('/api/invoices')
+            .query({ q })
+            .set(t(seller))
+            .expect(200)
+        ).body as ListBody;
+      expect((await find('chị hoa')).total).toBe(1);
+      expect((await find('HOA@example')).total).toBe(1);
+      expect((await find('anh')).total).toBe(1);
+      expect((await find(inv.invoiceNumber)).items.map((i) => i.id)).toEqual([
+        inv.id,
+      ]);
+      expect((await find('%')).total).toBe(0);
+      expect((await find('không-có-ai')).total).toBe(0);
+      expect(list.counts.paid).toBe(1);
     });
   });
 
@@ -880,6 +904,125 @@ describe('Commerce mở rộng (e2e)', () => {
       await http()
         .get('/api/admin/sales/stats?days=1')
         .set(t(admin))
+        .expect(400);
+    });
+  });
+
+  describe('Thống kê bán hàng của nghệ sĩ', () => {
+    it('Summary: doanh thu, giá trung bình / trung vị, 5 lần bán gần nhất; khối công khai', async () => {
+      await http().get('/api/seller-stats/me').set(t(buyer)).expect(403);
+      const empty = (
+        await http().get(`/api/seller-stats/${seller3.id}`).expect(200)
+      ).body as Record<string, unknown>;
+      expect(empty).toEqual({
+        salesCount: 0,
+        averagePrice: null,
+        medianPrice: null,
+        lastSales: [],
+      });
+
+      const a1 = await artwork(seller3.id, 1_000_000);
+      const a2 = await artwork(seller3.id, 3_000_000);
+      const a3 = await artwork(seller3.id, 2_000_000);
+      const a4 = await artwork(seller3.id, 5_000_000);
+      await paidOrder(buyer, [{ artworkId: a1, quantity: 1 }]);
+      await paidOrder(buyer2, [
+        { artworkId: a2, quantity: 1 },
+        { artworkId: a3, quantity: 1 },
+      ]);
+      // Đơn chưa trả không được tính.
+      await order(buyer, [{ artworkId: a1, quantity: 1 }]);
+
+      const inv = (
+        await http()
+          .post('/api/invoices')
+          .set(t(seller3))
+          .send({
+            customerName: 'Anh Tùng',
+            customerEmail: 'tung@example.com',
+            items: [
+              {
+                artworkId: a4,
+                description: 'Tranh lụa',
+                unitPrice: 5_000_000,
+                quantity: 1,
+              },
+              { description: 'Vận chuyển', unitPrice: 300_000, quantity: 1 },
+            ],
+          })
+          .expect(201)
+      ).body as InvoiceBody;
+      await http()
+        .post(`/api/invoices/${inv.id}/send`)
+        .set(t(seller3))
+        .expect(200);
+      await http()
+        .post(`/api/invoices/${inv.id}/pay`)
+        .set(t(buyer))
+        .expect(200);
+      await http()
+        .post(`/api/payments/mock/invoices/${inv.id}/pay`)
+        .set(t(buyer))
+        .expect(204);
+
+      const st = (
+        await http()
+          .get('/api/seller-stats/me?days=7')
+          .set(t(seller3))
+          .expect(200)
+      ).body as {
+        days: number;
+        revenue: number;
+        orders: number;
+        invoicesPaid: number;
+        itemsSold: number;
+        buyers: number;
+        toShip: number;
+        salesCount: number;
+        averagePrice: number;
+        medianPrice: number;
+        lastSales: { artworkId: string; price: number }[];
+        daily: { date: string; revenue: number; sales: number }[];
+        topArtworks: { artworkId: string | null; revenue: number }[];
+      };
+      expect(st).toMatchObject({
+        days: 7,
+        revenue: 11_300_000,
+        orders: 2,
+        invoicesPaid: 1,
+        itemsSold: 5,
+        buyers: 2,
+        toShip: 2,
+        salesCount: 4,
+        averagePrice: 2_750_000,
+        medianPrice: 2_500_000,
+      });
+      expect(st.daily).toHaveLength(7);
+      expect(st.daily.reduce((n, d) => n + d.revenue, 0)).toBe(11_300_000);
+      expect(st.daily.reduce((n, d) => n + d.sales, 0)).toBe(5);
+      // Cũ → mới: hóa đơn trả sau cùng nên đứng cuối.
+      expect(st.lastSales).toHaveLength(4);
+      expect(st.lastSales.at(-1)).toMatchObject({
+        artworkId: a4,
+        price: 5_000_000,
+      });
+      expect(st.topArtworks[0]).toMatchObject({
+        artworkId: a4,
+        revenue: 5_000_000,
+      });
+
+      const pub = (
+        await http().get(`/api/seller-stats/${seller3.id}`).expect(200)
+      ).body as Record<string, unknown>;
+      expect(pub).toMatchObject({
+        salesCount: 4,
+        averagePrice: 2_750_000,
+        medianPrice: 2_500_000,
+      });
+      expect(pub).not.toHaveProperty('revenue');
+      await http()
+        .get('/api/seller-stats/me?days=3')
+        .set(t(seller3))
         .expect(400);
     });
   });

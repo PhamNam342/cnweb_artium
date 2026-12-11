@@ -7,7 +7,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, EntityManager, In } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  FindOptionsWhere,
+  ILike,
+  In,
+} from 'typeorm';
 import { SellerRef } from '../cart/cart.service';
 import { ArtworkSummary } from '../catalog/catalog-projection.entities';
 import { MIN_PAYABLE_AMOUNT } from '../common/limits';
@@ -82,14 +88,25 @@ export class InvoicesService {
     user: AuthUser,
     q: InvoiceListQueryDto,
   ): Promise<
-    Page<InvoiceResponse> & { counts: Record<InvoiceStatus, number> }
+    Page<InvoiceResponse> & {
+      counts: Record<InvoiceStatus, number>;
+      amounts: Record<InvoiceStatus, number>;
+    }
   > {
     const repo = this.dataSource.getRepository(Invoice);
+    const base: FindOptionsWhere<Invoice> = {
+      sellerId: user.id,
+      ...(q.status ? { status: q.status as InvoiceStatus } : {}),
+    };
+    const like = q.q ? `%${q.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
     const [rows, total] = await repo.findAndCount({
-      where: {
-        sellerId: user.id,
-        ...(q.status ? { status: q.status as InvoiceStatus } : {}),
-      },
+      where: like
+        ? [
+            { ...base, invoiceNumber: ILike(like) },
+            { ...base, customerName: ILike(like) },
+            { ...base, customerEmail: ILike(like) },
+          ]
+        : base,
       order: { createdAt: 'DESC' },
       skip: (q.page - 1) * q.pageSize,
       take: q.pageSize,
@@ -98,18 +115,22 @@ export class InvoicesService {
       .createQueryBuilder('i')
       .select('i.status', 'status')
       .addSelect('COUNT(*)::int', 'n')
+      .addSelect('COALESCE(SUM(i.total_amount), 0)::bigint', 'amount')
       .where('i.seller_id = :id', { id: user.id })
       .groupBy('i.status')
-      .getRawMany<{ status: InvoiceStatus; n: number }>();
+      .getRawMany<{ status: InvoiceStatus; n: number; amount: string }>();
+    const byStatus = (pick: (r: (typeof countRows)[number]) => number) =>
+      Object.fromEntries(
+        Object.values(InvoiceStatus).map((s) => {
+          const row = countRows.find((r) => r.status === s);
+          return [s, row ? pick(row) : 0];
+        }),
+      ) as Record<InvoiceStatus, number>;
     const items = await this.responses(this.dataSource.manager, rows);
     return {
       ...toPage(items, total, q),
-      counts: Object.fromEntries(
-        Object.values(InvoiceStatus).map((s) => [
-          s,
-          countRows.find((r) => r.status === s)?.n ?? 0,
-        ]),
-      ) as Record<InvoiceStatus, number>,
+      counts: byStatus((r) => r.n),
+      amounts: byStatus((r) => Number(r.amount)),
     };
   }
 

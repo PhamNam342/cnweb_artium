@@ -15,6 +15,7 @@ import { OrdersModule } from './orders/orders.module';
 import { PayoutsModule } from './payouts/payouts.module';
 import { PromotionsModule } from './promotions/promotions.module';
 import { RefundsModule } from './refunds/refunds.module';
+import { SellerStatsModule } from './seller-stats/seller-stats.module';
 
 /**
  * Commerce service: giỏ hàng, đặt hàng, mã giảm giá, thanh toán PayOS / VNPay (hoặc giả lập),
@@ -39,6 +40,7 @@ import { RefundsModule } from './refunds/refunds.module';
     RefundsModule,
     PayoutsModule,
     AdminModule,
+    SellerStatsModule,
   ],
 })
 export class CommerceModule {}

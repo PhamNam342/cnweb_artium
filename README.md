@@ -5,7 +5,7 @@ Nền tảng mua bán & cộng đồng nghệ thuật.
 ## Tech stack
 
 - **Backend:** NestJS microservices (monorepo), TypeORM, PostgreSQL (database-per-service), RabbitMQ, Redis
-- **Thanh toán:** PayOS · **Đăng nhập:** email/mật khẩu + Google
+- **Thanh toán:** VNPay (cổng chính, sandbox) · PayOS (tùy chọn) · giả lập khi dev · **Đăng nhập:** email/mật khẩu + Google
 - **Frontend:** React, TypeScript, Vite
 - **Hạ tầng:** Docker Compose
 
@@ -15,6 +15,7 @@ Nền tảng mua bán & cộng đồng nghệ thuật.
 - Database (sinh tự động, luôn khớp nhau): [`docs/database/schema-entities.md`](docs/database/schema-entities.md),
   [`docs/database/artium_database_erd.drawio`](docs/database/artium_database_erd.drawio)
 - Quy trình Git: [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md)
+- Triển khai bằng Docker Compose: [`docs/deploy.md`](docs/deploy.md)
 
 ## Cài đặt cho thành viên mới
 
@@ -55,6 +56,11 @@ Các file `.env` **không được commit** (đã có trong `.gitignore`). Mặc
   hoặc tự tạo tài khoản miễn phí tại cloudinary.com (Dashboard → API Keys). **Không dán khóa vào issue, PR hay commit.**
 - **Google đăng nhập** (không bắt buộc): `GOOGLE_CLIENT_ID` trong `be/.env` và `VITE_GOOGLE_CLIENT_ID` trong `FE/.env`.
   Bỏ trống thì nút Google bị ẩn.
+- **Thanh toán VNPay** (cổng chính): đăng ký sandbox miễn phí tại https://sandbox.vnpayment.vn/devreg/ (chỉ cần email),
+  điền `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` trong `be/.env`. Thẻ test: ngân hàng NCB trên trang
+  https://sandbox.vnpayment.vn/apis/vnpay-demo/. Chưa có khóa thì đặt `PAYMENT_MOCK_ENABLED=true` để dùng trang
+  thanh toán giả lập (nút "Đã thanh toán"). Chi tiết: [`be/README.md`](be/README.md#chọn-cổng-thanh-toán).
+  Sandbox không trừ tiền thật — **đừng quét mã QR sandbox bằng app ngân hàng thật**.
 
 ### 4. Bật hạ tầng, tạo database, đổ dữ liệu mẫu
 
@@ -106,6 +112,17 @@ hoặc chạy `npm run db:inspect -- all --summary`.
 
 > `setup.sh` và `continue-setup.sh` ở thư mục gốc là script dựng khung project lúc đầu. **Không chạy hai file này**:
 > chúng có thể ghi đè code hiện tại.
+
+## Triển khai (production)
+
+Chạy cả hệ thống trên một máy chủ bằng Docker Compose (Postgres + RabbitMQ + 6 service + web):
+
+```bash
+cp production.env.example production.env
+docker compose -f docker-compose.prod.yml --env-file production.env up -d --build
+```
+
+Hướng dẫn đầy đủ (HTTPS, VNPay, sao lưu, cập nhật, lỗi hay gặp): [`docs/deploy.md`](docs/deploy.md).
 
 ## Kiểm tra chất lượng
 

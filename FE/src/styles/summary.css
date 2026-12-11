@@ -1,0 +1,265 @@
+/* ===== Trang Summary của nghệ sĩ + khối "Sales Statistics" (Figma Sales Portfolio 7) ===== */
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.summary .page-head {
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.summary__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 24px;
+}
+.summary__card {
+  gap: 16px;
+  min-width: 0;
+}
+.summary__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--c-black);
+}
+.summary__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+.summary__facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.summary__facts dt {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--c-text-2);
+}
+.summary__facts dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+}
+.summary__empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  color: var(--c-text-2);
+}
+.summary__todos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.summary__todo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--c-outline);
+  border-radius: 16px;
+  background: var(--c-white);
+  color: var(--c-text);
+  text-decoration: none;
+}
+.summary__todo:hover {
+  border-color: var(--c-primary);
+}
+.summary__todo span {
+  flex: 1;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.summary__todo strong {
+  font-variant-numeric: tabular-nums;
+}
+.summary__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.summary__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  color: var(--c-text);
+  text-decoration: none;
+}
+a.summary__item:hover {
+  background: var(--c-surface-low);
+}
+.summary__thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #eee;
+}
+.summary__item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.summary__item-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.summary__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+/* Sales Statistics: chữ bên trái, biểu đồ bên phải; xuống dòng khi hẹp */
+.sales-stats {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  flex-wrap: wrap;
+}
+.sales-stats__text {
+  display: flex;
+  flex: 1 1 min(320px, 100%);
+  flex-direction: column;
+  gap: 8px;
+}
+.sales-stats__title {
+  margin: 0 0 8px;
+  font-size: 28px;
+  font-weight: 500;
+  color: #191414;
+}
+.sales-stats__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.sales-stats__label {
+  font-size: 20px;
+  line-height: 1.4;
+  color: rgba(25, 20, 20, 0.5);
+}
+.sales-stats__tag {
+  padding: 8px 14px 8px 12px;
+  border-radius: 20px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.36px;
+  color: #191414;
+  font-variant-numeric: tabular-nums;
+}
+.sales-stats__note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.sales-stats__chart {
+  flex: 1 1 min(420px, 100%);
+  min-width: 0;
+}
+
+.scatter {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 24px;
+  background: #f6f6f6;
+}
+.scatter__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.scatter__grid {
+  stroke: rgba(0, 0, 0, 0.05);
+  stroke-width: 1;
+}
+.scatter__axis {
+  fill: none;
+  stroke: #9a9ab0;
+  stroke-width: 1;
+}
+.scatter__title,
+.scatter__tick {
+  font-size: 12px;
+  font-weight: 600;
+  fill: rgba(0, 0, 0, 0.8);
+}
+.scatter__dot {
+  fill: #0f6bff;
+  cursor: default;
+  outline: none;
+}
+.scatter__dot[data-active] {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.scatter__tip {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #191414;
+}
+.scatter__caption {
+  min-height: 20px;
+  padding: 0 24px 12px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+/* Trang nghệ sĩ công khai */
+.artist__sales {
+  max-width: 1200px;
+  margin: 48px auto 0;
+  padding: 24px 0;
+  border-top: 1px solid var(--c-outline);
+}
+
+@media (max-width: 640px) {
+  .sales-stats {
+    gap: 24px;
+  }
+  .sales-stats__title {
+    font-size: 22px;
+  }
+  .sales-stats__label {
+    font-size: 16px;
+  }
+  .sales-stats__tag {
+    font-size: 16px;
+  }
+}

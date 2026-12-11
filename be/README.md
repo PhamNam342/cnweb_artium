@@ -5,7 +5,7 @@
 ```
 FE (Vite :5173) ──► gateway :3000 ──┬─► identity :3001 ─► identity_db
                     /api/*           ├─► catalog  :3002 ─► catalog_db
-                                     ├─► commerce :3003 ─► commerce_db   (PayOS / VNPay)
+                                     ├─► commerce :3003 ─► commerce_db   (VNPay / PayOS)
                                      ├─► social   :3004 ─► social_db
                                      └─► crm      :3005 ─► crm_db
               mọi service ──(outbox → RabbitMQ exchange artium.events → inbox)──► service khác
@@ -258,10 +258,10 @@ Giỏ hàng ──POST /orders──► đơn "chờ thanh toán" (stage: reserv
    │ commerce.order.created
    ▼
 catalog giữ hàng (tất cả hoặc không gì; trừ quantity_available; hết thì "Hết hàng")
-   ├─ catalog.reservation.succeeded ─► commerce tạo link PayOS / URL VNPay (hoặc trang giả lập) ─► stage: awaiting_payment
+   ├─ catalog.reservation.succeeded ─► commerce tạo URL VNPay / link PayOS (hoặc trang giả lập) ─► stage: awaiting_payment
    └─ catalog.reservation.failed ────► đơn bị hủy, cancelReason = "<tên tranh>: <lý do>"
    ▼
-Webhook PayOS / IPN VNPay (kiểm chữ ký) / người mua quay về (PayOS: /orders/:id/payment/refresh, VNPay: /payments/vnpay/return) / giả lập
+IPN VNPay / webhook PayOS (kiểm chữ ký) / người mua quay về (VNPay: /payments/vnpay/return, PayOS: /orders/:id/payment/refresh) / giả lập
    │ commerce.order.paid ─► catalog chốt giữ hàng
    ▼
 Đơn bán của từng nghệ sĩ: confirmed → ship (đơn vị vận chuyển + mã vận đơn) → delivered (nghệ sĩ hoặc người mua)
@@ -283,7 +283,7 @@ quyết định cuối cùng là catalog khi giữ hàng, nên hai người mua 
 | GET | `/api/orders?status=&page=` · `/api/orders/:id` | Đơn mua của tôi; `stage`: reserving · awaiting_payment · paid · completed · cancelled · refunded; `payment{mode, checkoutUrl, qrCode, orderCode, expiresAt}`, `promotionCode`, `refund` (yêu cầu hoàn gần nhất) |
 | POST | `/api/orders/:id/cancel` | Hủy đơn chờ thanh toán (hủy luôn link PayOS) |
 | POST | `/api/orders/:id/payment/refresh` | Hỏi lại PayOS (khi người mua quay về; máy local không nhận được webhook) |
-| GET | `/api/payments/config` | `{mode: 'payos' \| 'vnpay' \| 'mock' \| 'disabled'}` — cổng dùng cho lần thanh toán mới |
+| GET | `/api/payments/config` | `{mode: 'vnpay' \| 'payos' \| 'mock' \| 'disabled'}` — cổng dùng cho lần thanh toán mới |
 | POST | `/api/webhooks/payos` | Webhook PayOS (công khai, kiểm chữ ký bằng `PAYOS_CHECKSUM_KEY`, ghi `payment_webhook_events`, chống xử lý trùng) |
 | GET | `/api/webhooks/vnpay` | IPN VNPay (công khai, kiểm chữ ký bằng `VNPAY_HASH_SECRET`). Trả `{RspCode, Message}`: 00 · 01 không có giao dịch · 02 đã xử lý · 04 sai số tiền · 97 sai chữ ký |
 | POST | `/api/payments/vnpay/return` | `{params: {vnp_*...}}` — web gửi nguyên tham số VNPay trả về; kiểm chữ ký rồi xử lý như IPN. Trả `{orderId, invoiceId, success, message}` (một trong hai id có giá trị) |
@@ -312,7 +312,7 @@ Nghệ sĩ lập hóa đơn (nháp) → gửi ⇒ có link `WEB_ORIGIN/invoices/
 
 | Method | Path | Ghi chú |
 | --- | --- | --- |
-| GET | `/api/invoices?status=` | Nghệ sĩ; kèm `counts` theo trạng thái (draft · sent · paid · cancelled) |
+| GET | `/api/invoices?status&q&page` | Nghệ sĩ; `q` tìm theo số hóa đơn / tên / email khách. Kèm `counts` và `amounts` (tổng tiền) theo trạng thái (draft · sent · paid · cancelled), tính trên mọi hóa đơn |
 | POST | `/api/invoices` · PUT `/api/invoices/:id` | `{customerName, customerEmail, items[{artworkId?, description, unitPrice, quantity}], discountAmount?, note?, dueAt?}` — chỉ sửa được nháp |
 | POST | `/api/invoices/:id/send` · `/api/invoices/:id/cancel` | Gửi (tổng ≥ 10.000 ₫) · hủy (nháp hoặc chưa trả) |
 | GET | `/api/invoices/:id/public` | Public: khách xem hóa đơn đã gửi (nháp ⇒ 404) |
@@ -347,9 +347,11 @@ không có hoàn tiền đang chờ / đã hoàn, chưa nằm trong đợt chi n
 
 ### Chọn cổng thanh toán
 
-`PAYMENT_PROVIDER=auto` (mặc định): đủ khóa PayOS ⇒ PayOS; không thì đủ khóa VNPay ⇒ VNPay; không thì giả lập
+**VNPay là cổng chính** của Artium. PayOS được giữ làm cổng phụ, tùy chọn.
+
+`PAYMENT_PROVIDER=auto` (mặc định): đủ khóa VNPay ⇒ VNPay; không thì đủ khóa PayOS ⇒ PayOS; không thì giả lập
 (nếu `PAYMENT_MOCK_ENABLED=true` — mặc định **tắt**; `NODE_ENV=production` mà bật thì commerce không khởi động).
-Đặt `payos` / `vnpay` / `mock` để ép một cổng. Mỗi lần thanh toán lưu cổng của nó
+Đặt `vnpay` / `payos` / `mock` để ép một cổng. Mỗi lần thanh toán lưu cổng của nó
 (`payments.provider`), nên đổi cổng không ảnh hưởng đơn đang chờ.
 
 - **Giả lập**: link thanh toán trỏ tới trang `/payments/mock/:orderId` của web, có nút "Đã thanh toán". Đủ để demo trọn luồng.
@@ -368,7 +370,7 @@ Kết quả: thành công ⇒ đơn đã thanh toán · người mua hủy (24) 
 lỗi khác (sai OTP, thiếu số dư...) ⇒ lần thanh toán đó `failed`, tự tạo URL mới cho cùng đơn để trả lại.
 URL ký HMAC-SHA512 giống code mẫu VNPay (đã đối chiếu với thư viện npm `vnpay`).
 
-### PayOS
+### PayOS (cổng phụ, tùy chọn)
 
 - Có khóa ⇒ gọi PayOS thật (`POST /v2/payment-requests`, chữ ký HMAC-SHA256 như thư viện chính thức `@payos/node`).
   Khai báo webhook `https://<domain>/api/webhooks/payos` trong my.payos.vn; khi chạy local, web tự gọi
@@ -547,6 +549,9 @@ không thành khách của chính mình. Hoàn tiền chưa trừ vào tổng ch
 | POST | `/api/crm/audience/resolve` `{contactIds?, segmentIds?, allContacts?}` | Đổi lựa chọn trong modal mời thành `{recipients:[{contactId,email,name}], total}` (khách `active`, ≤ 2000) — dùng cho mời vào sự kiện |
 | GET | `/api/crm/pv/:token?i=` | **Công khai.** Có mật khẩu → `{locked:true}`; hết hạn / hết lượt → 410 |
 | POST | `/api/crm/pv/:token/unlock` `{password}` | **Công khai**, tối đa 10 lần / phút |
+| GET · PUT | `/api/crm/site` | Nghệ sĩ: trang portfolio `{isPublished, template: classic\|gallery\|dark, accentColor: #rrggbb, headline?, about?, heroArtworkId?, featuredArtworkIds (≤ 12, tác phẩm của mình), showPrices, newsletterEnabled, newsletterTitle?, contactEmail?}` + `slug`, số người đăng ký bản tin. Xuất bản cần có hồ sơ nghệ sĩ |
+| GET | `/api/crm/sites/:slug` | **Công khai** (web: `/site/:slug`). Chưa xuất bản / nghệ sĩ bị khóa → 404. Chỉ trả tác phẩm công khai; `showPrices=false` thì giá là `null` |
+| POST | `/api/crm/sites/:slug/subscribe` `{email, fullName?}` | **Công khai**, tối đa 5 lần / phút. Vào danh bạ (nguồn `website`, nhãn "bản tin"); người đã hủy nhận thư đăng ký lại thì nhận lại. Luôn trả `{ok:true}` (không lộ email đã có). Ô ẩn `website` là bẫy bot |
 
 ### Gửi email chiến dịch
 
@@ -586,3 +591,16 @@ Ghi chú:
 - Access token của người bị khóa vẫn dùng được tới khi hết hạn (`JWT_ACCESS_TTL_SECONDS`, mặc định 15 phút); refresh bị chặn ngay.
 - Kỳ thống kê = `days` ngày gần nhất theo giờ Việt Nam, tính cả hôm nay.
 - Nghệ sĩ gửi yêu cầu xác minh ở trang **Hồ sơ** (`POST /api/sellers/me/verification-request`).
+
+## Thống kê của nghệ sĩ (trang **Tổng quan** `/studio/summary`)
+
+Mỗi khối lấy từ service sở hữu dữ liệu; kỳ `days` = 7..90 ngày gần nhất theo giờ Việt Nam, tính cả hôm nay.
+
+| Method | Path | Service | Mô tả |
+| --- | --- | --- | --- |
+| GET | `/api/seller-stats/me?days` | commerce | Nghệ sĩ: doanh thu (giá bán, gồm đơn giỏ hàng đã trả + hóa đơn đã trả), thực nhận từ đơn, số đơn / hóa đơn, tác phẩm đã bán, khách mua, đơn chờ gửi, theo ngày, bán chạy + các số công khai bên dưới |
+| GET | `/api/seller-stats/:sellerId` | commerce | Công khai (khối "Sales Statistics" trên trang nghệ sĩ): số lần bán tác phẩm, giá trung bình / trung vị, 5 lần bán gần nhất. Không lộ doanh thu |
+| GET | `/api/artworks/mine/summary?days` | catalog | Nghệ sĩ: tác phẩm theo trạng thái, lượt xem theo ngày (`artwork_view_days`), tym / bình luận, xem nhiều nhất |
+| GET | `/api/social-stats/me?days` | social | Nghệ sĩ: người theo dõi (tổng, mới theo ngày), lượt đăng ký sự kiện trong kỳ (tính cả khách đi kèm), sự kiện sắp tới |
+
+Lượt xem: mỗi lần mở `GET /api/artworks/:id` (không phải chủ tác phẩm) cộng 1 vào `artworks.view_count` và `artwork_view_days`.
