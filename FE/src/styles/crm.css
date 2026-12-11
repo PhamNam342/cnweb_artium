@@ -1,0 +1,1138 @@
+/* ================= CRM: danh bạ, nhóm khách, email marketing, phòng xem riêng =================
+   Theo Figma (file ARTIUM):
+   - Trang danh sách: "Inventory – Artwork / Grid View" (tiêu đề 20px + nút viền xanh ngoài thẻ; thẻ
+     "Section 2.0" bo 24 chứa tab viên + ô tìm 300px + nút "Filters").
+   - Bảng: "Guest list" (hàng tiêu đề nền rgba(0,0,0,.1) bo 24 cao 44, chữ 12 đậm + mũi tên sắp xếp;
+     dòng #fafafa bo 8 cao 40, chữ 12, cách nhau 16).
+   - Trang chi tiết: "Upcoming Events – Viewing my own event" (dùng lại .ev-detail / .ev-panel).
+   - Modal mời: "Invite to Event Modal" (800px, ô tìm có danh sách thả xuống, "Total recipients").
+   - Thẻ phòng xem: "Content Thumbnails [WEB]" (nền #fdfdfd, viền #e3e3e3, bo 8, ảnh 243px). */
+
+.crm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+.crm-pad {
+  padding: 0 16px;
+}
+.crm-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Đầu trang (Figma "Section Title"): px16 py4, tiêu đề 20/24 đậm #1a1a1a ---------- */
+.crm-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 16px;
+  min-height: 44px;
+}
+.crm-head__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: #1a1a1a;
+}
+.crm-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+/* Nút đầu trang (Figma "Buttons / Outlined / Small"): viền 1px #0f6bff, bo 32, px12 py8 */
+.crm-hbtn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--c-primary);
+  border-radius: 32px;
+  background: transparent;
+  color: var(--c-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.crm-hbtn span {
+  padding: 2px 6px;
+}
+.crm-hbtn:hover {
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  text-decoration: none;
+}
+
+/* ---------- Thẻ nội dung (Figma "Section 2.0"): trắng, viền rgba(0,0,0,.1), bo 24, p24, gap16 ---------- */
+.crm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 24px;
+  background: var(--c-white);
+  min-width: 0;
+}
+.crm-card__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 16px;
+}
+.crm-card__title {
+  flex: 1;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: normal;
+  color: var(--c-black);
+}
+
+/* ---------- Thanh công cụ (Figma "Search Line"): tab trái, ô tìm + Filters phải ---------- */
+.crm-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 49px;
+}
+.crm-tabs {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.crm-tab {
+  padding: 16px 24px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--c-black);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.crm-tab:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+.crm-tab[aria-selected='true'] {
+  background: rgba(0, 0, 0, 0.1);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #191414;
+}
+/* Ô tìm: 300 × 49, nền #fdfdfd, viền rgba(0,0,0,.1), bo 24, p16, chữ 16 */
+.crm-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 300px;
+  max-width: 100%;
+  height: 49px;
+  padding: 0 16px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 24px;
+  background: #fdfdfd;
+  color: var(--c-dark);
+}
+.crm-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  color: var(--c-dark);
+}
+.crm-search input::placeholder {
+  color: #767676;
+}
+.crm-search:focus-within {
+  border-color: var(--c-primary);
+}
+/* Nút "Filters" (Figma "Filter chip"): cao 40, viền #e3e3e3, bo 8, pl8 pr16, chữ 14 #49454f */
+.crm-filter {
+  position: relative;
+}
+.crm-filter__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px 0 12px;
+  border: 1px solid #e3e3e3;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+  color: #49454f;
+  cursor: pointer;
+}
+.crm-filter__btn:hover,
+.crm-filter__btn[aria-expanded='true'] {
+  background: rgba(73, 69, 79, 0.08);
+}
+.crm-filter__btn[data-active] {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+.crm-filter__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: 300px;
+  padding: 16px;
+  border: 1px solid #e3e3e3;
+  border-radius: 16px;
+  background: #fdfdfd;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+.crm-filter__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.crm-filter__row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.crm-filter__row > span {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #808080;
+}
+.crm-filter__row .ev-input {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.crm-filter__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+.crm-scope {
+  padding: 0 16px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+/* "・ N đã chọn" + nút chữ (Figma "# selected", "Button + Text") */
+.crm-selected {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 46px;
+  padding: 0 8px;
+  min-width: 0;
+}
+.crm-selected__count {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-black);
+}
+.crm-textbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 17px;
+  color: var(--c-dark);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.crm-textbtn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.crm-textbtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.crm-textbtn--danger {
+  color: var(--c-danger);
+}
+.crm-textbtn--muted {
+  color: #767676;
+}
+.crm-textbtn--link {
+  color: var(--c-primary);
+}
+.crm-inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.crm-inline-form__input {
+  width: 220px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 32px;
+}
+.crm-error-text {
+  color: var(--c-danger);
+  font-size: 12px;
+}
+
+/* ---------- Bảng (Figma "Guest list") ---------- */
+.crm-table {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.crm-table__head,
+.crm-table__row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  padding: 0 24px;
+  font-size: 12px;
+  color: var(--c-black);
+}
+.crm-table__head {
+  min-height: 44px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 24px;
+  background: rgba(0, 0, 0, 0.1);
+  font-weight: 600;
+  line-height: 18px;
+}
+.crm-table__row {
+  min-height: 40px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-radius: 8px;
+  background: #fafafa;
+  line-height: normal;
+}
+.crm-table__row[data-selected] {
+  background: var(--c-primary-soft);
+}
+.crm-table__row > [role='cell'] {
+  min-width: 0;
+}
+.crm-table--contacts .crm-table__head,
+.crm-table--contacts .crm-table__row {
+  grid-template-columns: 20px 160px minmax(180px, 1.4fr) 90px minmax(0, 1fr) 48px 120px 130px;
+}
+.crm-table--segments .crm-table__head,
+.crm-table--segments .crm-table__row {
+  grid-template-columns: 180px 130px minmax(0, 1fr) 80px 140px 32px;
+}
+.crm-table--campaigns .crm-table__head,
+.crm-table--campaigns .crm-table__row {
+  grid-template-columns: 180px minmax(0, 1fr) 120px 90px 60px 60px 160px;
+}
+.crm-table--recipients .crm-table__head,
+.crm-table--recipients .crm-table__row {
+  grid-template-columns: 160px minmax(180px, 1fr) 110px 140px 140px;
+}
+.crm-table--invitees .crm-table__head,
+.crm-table--invitees .crm-table__row {
+  grid-template-columns: 160px minmax(180px, 1fr) 140px minmax(0, 1fr) 24px;
+}
+.crm-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.crm-num .crm-sort {
+  justify-content: flex-end;
+  width: 100%;
+}
+/* Cột sau cột số (căn phải) cách ra để không dính chữ */
+.crm-num + [role='cell'],
+.crm-num + [role='columnheader'] {
+  padding-left: 16px;
+}
+.crm-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+.crm-sort[data-active] {
+  color: var(--c-primary);
+}
+.crm-cell-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.crm-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  color: var(--c-black);
+  text-decoration: none;
+}
+button.crm-name,
+a.crm-name {
+  cursor: pointer;
+}
+button.crm-name:hover,
+a.crm-name:hover {
+  color: var(--c-primary);
+  text-decoration: none;
+}
+.crm-muted-note {
+  font-size: 11px;
+  color: #767676;
+}
+.crm-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Ô tích (Figma "Checkbox / Radio"): 16px, viền #808080, bo 4 */
+.crm-check {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid #808080;
+  border-radius: 4px;
+  background: var(--c-white) center / 12px no-repeat;
+  cursor: pointer;
+}
+.crm-check:checked {
+  border-color: var(--c-primary);
+  background-color: var(--c-primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+.crm-check:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.crm-check:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 2px;
+}
+/* Trạng thái dạng chữ (Figma "Guest list / invited": "Going", "Email sent", "Undelivered") */
+.crm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.crm-status[data-tone='ok']::before {
+  content: '✓';
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: #00b85c;
+  color: var(--c-white);
+  font-size: 10px;
+  font-weight: 700;
+}
+.crm-status[data-tone='danger']::before {
+  content: '✕';
+  color: var(--c-danger);
+  font-weight: 700;
+}
+.crm-iconbtn {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #767676;
+  cursor: pointer;
+}
+.crm-iconbtn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--c-dark);
+}
+/* Nút ⋯ trong bảng / thẻ (Figma "Meatball Menu"): không viền */
+.crm-table .ev-more .icon-btn,
+.crm-thumb .ev-more .icon-btn {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+}
+.crm-table__row:has(.menu__list) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Nhãn khách */
+.crm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.crm-tag {
+  padding: 2px 8px;
+  border: 0.5px solid #e3e3e3;
+  border-radius: 6px;
+  background: var(--c-white);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #191414;
+  white-space: nowrap;
+}
+.crm-tag--more {
+  border-color: transparent;
+  background: transparent;
+  color: #767676;
+}
+/* Nhãn trạng thái dùng .ev-label--status (chấm + chữ 10px); thêm tông cảnh báo / xanh */
+.crm-badge[data-tone='ok'] {
+  border-color: #00d973;
+}
+.crm-badge[data-tone='ok']::before {
+  background: #00d973;
+  opacity: 1;
+}
+.crm-badge[data-tone='info']::before {
+  background: var(--c-primary);
+  opacity: 1;
+}
+.crm-badge[data-tone='warn']::before {
+  background: var(--c-amber);
+  opacity: 1;
+}
+.crm-badge[data-tone='danger'] {
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+.crm-badge[data-tone='danger']::before {
+  background: var(--c-danger);
+  opacity: 1;
+}
+
+.crm-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+/* ---------- Trang chi tiết (dùng .ev-detail) ---------- */
+.crm-panel-note {
+  margin: 0 16px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.crm-preview {
+  width: 100%;
+  height: 340px;
+  border: 1px solid #e3e3e3;
+  border-radius: 12px;
+  background: var(--c-white);
+}
+.crm-pv-cover {
+  background: var(--c-surface);
+  color: var(--c-text-3);
+}
+.crm-page .event-artwork__img {
+  display: grid;
+  place-items: center;
+  color: #767676;
+}
+.crm-table__head [role='columnheader'] {
+  white-space: nowrap;
+}
+.event-artwork__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.event-artwork__meta {
+  font-size: 11px;
+  font-weight: 400;
+  color: #767676;
+}
+
+/* ---------- Lưới phòng xem (Figma "Content Thumbnails [WEB]") ---------- */
+.crm-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+.crm-thumb {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e3e3e3;
+  border-radius: 8px;
+  background: #fdfdfd;
+  min-width: 0;
+}
+.crm-thumb:has(.menu__list) {
+  position: relative;
+  z-index: 2;
+}
+.crm-thumb__img {
+  position: relative;
+  height: 243px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px 8px 0 0;
+  overflow: hidden;
+  background: #f2f2f2;
+  color: #767676;
+}
+.crm-thumb__img img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.crm-thumb__count {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 10px;
+  font-weight: 600;
+  color: #191414;
+}
+.crm-thumb__info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+.crm-thumb__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+}
+.crm-thumb__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #191414;
+  text-decoration: none;
+}
+.crm-thumb__title:hover {
+  color: var(--c-primary);
+  text-decoration: none;
+}
+.crm-thumb__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 2px;
+}
+.crm-thumb__lock {
+  display: inline-grid;
+  color: #767676;
+}
+.crm-thumb__sub {
+  font-size: 11px;
+  color: #767676;
+}
+
+/* ---------- Modal ---------- */
+.crm-modal--wide {
+  max-width: 800px;
+}
+.crm-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.crm-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--c-white);
+  border: 1px solid #e3e3e3;
+}
+.crm-facts span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #808080;
+}
+.crm-facts strong {
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-dark);
+}
+.crm-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.crm-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.crm-file:focus-within .ev-btn {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 2px;
+}
+.crm-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.crm-danger {
+  color: var(--c-danger) !important;
+}
+.crm-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text-2);
+  cursor: pointer;
+  text-align: left;
+}
+.crm-link-btn:hover {
+  text-decoration: underline;
+}
+
+/* Điều kiện nhóm */
+.crm-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.crm-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.3fr) 38px;
+  gap: 8px;
+  align-items: center;
+}
+.crm-rule .ev-input {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.crm-rule__num {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.crm-rules__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.crm-audience {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--c-black);
+}
+
+/* Chọn người nhận / mời (Figma "Invite to Event Modal") */
+.crm-invite,
+.crm-picker__box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 16px;
+}
+.crm-invite__field,
+.crm-picker__field {
+  position: relative;
+}
+.crm-modal--overflow {
+  max-height: none;
+}
+.crm-modal--overflow .ev-modal__body {
+  overflow: visible;
+}
+.crm-invite__search input::-webkit-search-cancel-button,
+.crm-picker__search input::-webkit-search-cancel-button {
+  display: none;
+}
+.crm-invite__search,
+.crm-picker__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 12px 16px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  background: var(--c-white);
+  color: #767676;
+}
+.crm-invite__field[data-open] .crm-invite__search,
+.crm-picker__field:focus-within .crm-picker__search[data-open] {
+  border-radius: 12px 12px 0 0;
+}
+.crm-invite__search input,
+.crm-picker__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--c-black);
+  outline: none;
+}
+.crm-invite__search input::placeholder,
+.crm-picker__search input::placeholder {
+  font-weight: 400;
+  color: #767676;
+}
+.crm-invite__list,
+.crm-picker__list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 40;
+  max-height: 305px;
+  overflow-y: auto;
+  border: 1px solid #e3e3e3;
+  border-top: 0;
+  background: #fdfdfd;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.12);
+}
+.crm-invite__item,
+.crm-picker__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.crm-invite__item .crm-check,
+.crm-picker__item .crm-check {
+  margin: 0 4px;
+}
+.crm-invite__item:hover,
+.crm-picker__item:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+.crm-invite__item[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+.crm-invite__name,
+.crm-picker__name {
+  font-size: 14px;
+  color: #191414;
+  white-space: nowrap;
+}
+.crm-invite__meta,
+.crm-picker__meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.25;
+  color: #767676;
+}
+.crm-invite__add {
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: #191414;
+  cursor: pointer;
+}
+.crm-invite__add:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+.crm-invite__empty,
+.crm-picker__empty {
+  padding: 12px;
+  font-size: 12px;
+  color: #767676;
+}
+.crm-invite__total,
+.crm-picker__total {
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--c-black);
+}
+.crm-invite__total strong,
+.crm-picker__total strong {
+  font-weight: 600;
+}
+.crm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 8px;
+}
+.crm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid #e3e3e3;
+  border-radius: 32px;
+  background: var(--c-white);
+  font-size: 12px;
+  color: #191414;
+}
+.crm-chip button {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #767676;
+  cursor: pointer;
+}
+.crm-chip button:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+/* Chân modal mời: "Xem trước email" trái, Hủy / Gửi phải (Figma) */
+.crm-invite__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  width: 100%;
+}
+.crm-invite__preview {
+  font-size: 16px;
+}
+.crm-invite__btns {
+  display: flex;
+  gap: 15px;
+}
+.crm-invite__btns .ev-modal__btn {
+  min-width: 0;
+}
+.crm-email-frame {
+  width: 100%;
+  height: 60vh;
+  border: 1px solid #e3e3e3;
+  border-radius: 12px;
+  background: #d3dae6;
+}
+
+/* ---------- Trang khách xem (/pv/:token) ---------- */
+.pv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 32px;
+  border-bottom: 1px solid var(--c-outline);
+  background: var(--c-white);
+}
+.pv-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 48px 32px 80px;
+}
+.pv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 440px;
+  margin: 40px auto;
+  padding: 40px 32px;
+  border: 1px solid var(--c-outline);
+  border-radius: 32px;
+  background: var(--c-white);
+}
+.pv-card--center {
+  align-items: center;
+  text-align: center;
+}
+.pv-card h1 {
+  font-size: 24px;
+  font-weight: 600;
+}
+.pv-card p {
+  color: var(--c-text-2);
+  line-height: 1.5;
+}
+.pv-card .ev-input,
+.pv-card .alert {
+  width: 100%;
+}
+.pv-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #808080;
+}
+.pv-room {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.pv-room__head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+}
+.pv-room__head h1 {
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.pv-room__desc {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--c-text-2);
+  white-space: pre-line;
+}
+.pv-room__head .ev-muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pv-artworks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 32px;
+}
+.pv-artwork {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pv-artwork__img {
+  aspect-ratio: 4 / 5;
+  border-radius: 24px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--c-surface);
+  color: var(--c-text-3);
+}
+.pv-artwork__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pv-artwork__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pv-artwork__text strong {
+  font-size: 18px;
+  font-weight: 600;
+}
+.pv-artwork__text p {
+  font-size: 14px;
+  color: var(--c-text-2);
+  line-height: 1.5;
+}
+.pv-artwork__meta {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-dark);
+}
+
+@media (max-width: 1100px) {
+  .crm-table--contacts .crm-table__head,
+  .crm-table--contacts .crm-table__row {
+    grid-template-columns: 20px 140px minmax(0, 1fr) 48px 110px;
+  }
+  .crm-table--contacts .crm-table__head > :nth-child(4),
+  .crm-table--contacts .crm-table__row > :nth-child(4),
+  .crm-table--contacts .crm-table__head > :nth-child(5),
+  .crm-table--contacts .crm-table__row > :nth-child(5),
+  .crm-table--contacts .crm-table__head > :nth-child(8),
+  .crm-table--contacts .crm-table__row > :nth-child(8) {
+    display: none;
+  }
+  .crm-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .crm-search {
+    width: 240px;
+  }
+}

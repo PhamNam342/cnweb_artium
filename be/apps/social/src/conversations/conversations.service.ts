@@ -1,3 +1,5 @@
+import { InquiryStartedPayload, SocialEvents } from '@app/contracts';
+import { OutboxService } from '@app/database';
 import { UserRole } from '@app/common';
 import type { AuthUser } from '@app/common';
 import {
@@ -113,6 +115,7 @@ export class ConversationsService {
     @InjectDataSource() private readonly ds: DataSource,
     private readonly cloudinary: CloudinaryService,
     private readonly notifications: NotificationsService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async uploadTicket(
@@ -178,6 +181,19 @@ export class ConversationsService {
          ON CONFLICT (conversation_id, user_id) DO NOTHING`,
         [id, first, ParticipantRole.Member, second],
       );
+      // CRM: người dùng mở hội thoại mới với một nghệ sĩ => thêm vào danh bạ nghệ sĩ
+      if (inserted.length > 0 && other.sellerSlug) {
+        await this.outbox.enqueue(manager, {
+          aggregateType: 'Conversation',
+          aggregateId: id,
+          type: SocialEvents.InquiryStarted,
+          payload: {
+            conversationId: id,
+            sellerId: otherUserId,
+            userId: user.id,
+          } satisfies InquiryStartedPayload,
+        });
+      }
       const conversation = await this.conversationView(manager, id, user.id);
       return { conversation, created: inserted.length > 0 };
     });

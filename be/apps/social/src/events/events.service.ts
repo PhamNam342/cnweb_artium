@@ -1,4 +1,6 @@
 import type { AuthUser, Page } from '@app/common';
+import { EventRegisteredPayload, SocialEvents } from '@app/contracts';
+import { OutboxService } from '@app/database';
 import { toPage } from '@app/common';
 import { CloudinaryService, UploadTicket } from '@app/storage';
 import {
@@ -131,6 +133,7 @@ export class EventsService {
     @InjectDataSource() private readonly ds: DataSource,
     private readonly cloudinary: CloudinaryService,
     private readonly notifications: NotificationsService,
+    private readonly outbox: OutboxService,
   ) {}
 
   private folder(userId: string): string {
@@ -566,6 +569,19 @@ export class EventsService {
         ev.registeredCount += guests;
         await m.save(ev);
       }
+      // CRM: thêm người đăng ký vào danh bạ của người tổ chức
+      await this.outbox.enqueue(m, {
+        aggregateType: 'Event',
+        aggregateId: ev.id,
+        type: SocialEvents.EventRegistered,
+        payload: {
+          eventId: ev.id,
+          eventTitle: ev.title,
+          organizerId: ev.organizerId,
+          userId: user.id,
+          status: fits ? 'registered' : 'waitlisted',
+        } satisfies EventRegisteredPayload,
+      });
 
       await this.notifications.create(m, {
         userId: user.id,

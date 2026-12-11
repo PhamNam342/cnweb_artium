@@ -16,7 +16,7 @@ interface NavItem {
 
 /**
  * Menu trái theo Figma "Profile Pages Side Bar": các nhóm cách nhau bằng đường kẻ.
- * Nhóm 1: chung · Nhóm 2: công cụ (sự kiện + bán hàng) · Nhóm 3: mua hàng / quản trị.
+ * Theo sidebar Figma: chung · công cụ (sự kiện, kho, bán hàng, danh bạ, email) · Private Views + khuyến mãi · mua hàng / quản trị.
  */
 const GROUPS: NavItem[][] = [
   [
@@ -35,8 +35,31 @@ const GROUPS: NavItem[][] = [
     },
     { to: '/studio/orders', label: 'Đơn bán', icon: 'truck', end: true, sellerOnly: true },
     { to: '/studio/invoices', label: 'Hóa đơn', icon: 'invoice', end: false, sellerOnly: true },
-    { to: '/studio/promotions', label: 'Khuyến mãi', icon: 'tag', end: true, sellerOnly: true },
     { to: '/studio/payouts', label: 'Doanh thu', icon: 'wallet', end: true, sellerOnly: true },
+    {
+      to: '/studio/contacts',
+      label: 'Danh bạ khách',
+      icon: 'userGroup',
+      end: true,
+      sellerOnly: true,
+    },
+    {
+      to: '/studio/campaigns',
+      label: 'Email marketing',
+      icon: 'envelope',
+      end: false,
+      sellerOnly: true,
+    },
+  ],
+  [
+    {
+      to: '/studio/private-views',
+      label: 'Private Views',
+      icon: 'privateView',
+      end: false,
+      sellerOnly: true,
+    },
+    { to: '/studio/promotions', label: 'Khuyến mãi', icon: 'tag', end: true, sellerOnly: true },
   ],
   [
     { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false },

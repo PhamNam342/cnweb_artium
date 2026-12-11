@@ -10,6 +10,7 @@ import './styles/social.css';
 import './styles/commerce.css';
 import './styles/explore.css';
 import './styles/events.css';
+import './styles/crm.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

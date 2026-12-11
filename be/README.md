@@ -104,6 +104,9 @@ Có 12 tác phẩm với đủ trạng thái (đang bán, hỏi giá, chỉ trư
 
 Cuối cùng seed đồng bộ người dùng và tác phẩm sang social (`user_summaries`, `artwork_summaries`), vì dữ liệu seed được
 ghi thẳng vào database nên không có event nào gửi cho social. Muốn đồng bộ lại mà không seed: `npm run sync:social`.
+Tương tự với CRM: seed gọi `npm run sync:crm` (người dùng, tác phẩm, khách từ đơn / hóa đơn đã thanh toán, người đăng ký
+sự kiện, người nhắn tin) rồi thêm dữ liệu mẫu cho `lan.nguyen@artium.vn` (khách có nhãn, 2 nhóm, 1 chiến dịch nháp,
+1 phòng xem riêng — link in ra cuối phần crm).
 
 ## API Identity
 
@@ -488,3 +491,61 @@ Sự kiện miễn phí do nghệ sĩ tổ chức (triển lãm, khai mạc, wor
 - Hủy rồi đăng ký lại: dùng lại dòng cũ (unique `event_id, user_id`), xếp cuối hàng chờ.
 - Sự kiện online: `location.url` chỉ trả cho người tổ chức và người đã có chỗ; người khác nhận `url: null`.
 - Thông báo: `event.registered`, `event.waitlisted`, `event.promoted`, `event.cancelled` (người tham dự); `organizer.event.registered` (người tổ chức); `followed_artist.event.published` (người theo dõi).
+
+## CRM: danh bạ khách, email marketing, phòng xem riêng (`/api/crm/*`)
+
+Service `crm` (cổng 3005, `crm_db`, migration `1765000000000-CrmTables`). Mọi API quản lý cần vai trò Seller/Admin
+và chỉ thấy dữ liệu của chính mình (của người khác → 404).
+
+### Danh bạ tự cập nhật
+
+Consumer `crm.events` (một hàng đợi, idempotent qua `inbox`) nghe:
+
+| Event | Kết quả |
+| --- | --- |
+| `identity.user.*`, `identity.seller_profile.upserted` | `user_summaries` (email, tên, slug nghệ sĩ) |
+| `catalog.artwork.*` | `artwork_summaries` (để chọn tác phẩm cho phòng xem riêng) |
+| `commerce.order.paid` | Mỗi nghệ sĩ trong đơn: thêm / cập nhật khách, +1 đơn, + tiền các dòng của nghệ sĩ đó |
+| `commerce.invoice.paid` | Khách theo email / tên ghi trên hóa đơn (không cần tài khoản) |
+| `social.event.registered` | Người đăng ký (kể cả danh sách chờ) → danh bạ người tổ chức, nguồn `event` |
+| `social.inquiry.started` | Người dùng mở hội thoại mới với nghệ sĩ → danh bạ nghệ sĩ, nguồn `inquiry` |
+
+Khớp khách theo tài khoản trước rồi theo email; giữ nguồn đầu tiên; khách đã hủy đăng ký vẫn giữ trạng thái; nghệ sĩ
+không thành khách của chính mình. Hoàn tiền chưa trừ vào tổng chi. Dữ liệu có từ trước / event bị lỡ: `npm run sync:crm`.
+
+### API
+
+| Method | Đường dẫn | Ghi chú |
+| --- | --- | --- |
+| GET | `/api/crm/contacts?q&status&source&tag&segmentId&sort=recent\|spent\|last_order\|name&page&pageSize` | Kèm `stats` (tổng, đang nhận email, đã mua, doanh thu) |
+| GET | `/api/crm/contacts/tags` | Mọi nhãn đang dùng |
+| POST/GET/PATCH/DELETE | `/api/crm/contacts[/:id]` | Thêm tay (trùng email → 409). Không tự bật lại khách đã hủy đăng ký (409) |
+| POST | `/api/crm/contacts/import` `{rows:[{email,fullName?,phone?,tags?}]}` | ≤ 1000 dòng; có rồi thì gộp nhãn, không đè tên / SĐT |
+| POST | `/api/crm/contacts/bulk` `{ids, action: add_tag\|remove_tag\|delete, tag?}` | ≤ 500 khách |
+| GET/POST/PUT/DELETE | `/api/crm/segments[/:id]` | `static` (thêm tay) hoặc `dynamic` (`rules`, AND) |
+| POST | `/api/crm/segments/preview` `{rules}` | Đếm thử số khách khớp |
+| POST / DELETE | `/api/crm/segments/:id/members[/:contactId]` | Chỉ nhóm tĩnh |
+| GET | `/api/crm/campaigns?status` | Kèm `counts` theo trạng thái |
+| GET | `/api/crm/campaigns/audience?segmentIds=a,b` | Số người sẽ nhận (khách `active`; không chọn nhóm = tất cả) |
+| POST/GET/PUT/DELETE | `/api/crm/campaigns[/:id]` | `{name, subject, body, segmentIds}` — `body` chữ thường, server dựng HTML. Chỉ sửa bản nháp |
+| POST | `/api/crm/campaigns/:id/send-test` | Gửi thử tới email tài khoản nghệ sĩ |
+| POST | `/api/crm/campaigns/:id/schedule` `{scheduledAt?}` | Bỏ trống = gửi ngay |
+| POST | `/api/crm/campaigns/:id/unschedule` · `/cancel` · `/duplicate` | |
+| GET | `/api/crm/campaigns/:id/recipients?status` | Từng người: đã gửi / mở / click / lỗi |
+| GET/POST/PUT/DELETE | `/api/crm/private-views[/:id]` | `{title, description?, artworks:[{artworkId,note?}], expiresAt?, maxViews?, showPrices?, allowPurchase?, password?}` |
+| POST | `/api/crm/private-views/:id/rotate-link` · `/revoke` | Đổi link (link cũ hết hiệu lực) / thu hồi |
+| GET / POST / DELETE | `/api/crm/private-views/:id/invitees[/:inviteeId]` | Mời `{contactIds?, emails?, addToContacts?, sendEmail?}` — gửi email mời, mỗi người 1 link `?i=` |
+| GET | `/api/crm/pv/:token?i=` | **Công khai.** Có mật khẩu → `{locked:true}`; hết hạn / hết lượt → 410 |
+| POST | `/api/crm/pv/:token/unlock` `{password}` | **Công khai**, tối đa 10 lần / phút |
+
+### Gửi email chiến dịch
+
+- Job chạy trong service crm mỗi 10 giây (`CAMPAIGN_WORKER_ENABLED`): chiến dịch đến giờ → chốt danh sách người nhận
+  (tính lại nhóm động) → gửi từng lượt `CAMPAIGN_BATCH_SIZE` email (`FOR UPDATE SKIP LOCKED`, chạy nhiều instance không
+  gửi trùng) → hết người chờ thì `sent`. Khách hủy đăng ký giữa chừng → người nhận đó `failed`.
+- Mỗi email: link bọc qua `/api/crm/t/:id/click` (chỉ chuyển tới http/https), ảnh 1x1 theo dõi mở, chân trang + header
+  `List-Unsubscribe` dẫn tới `/api/crm/unsubscribe/:contactId` (GET hiện trang xác nhận, POST mới hủy — tránh trình
+  quét mail tự hủy). Mọi link ký HMAC bằng `CRM_LINK_SECRET`; `PUBLIC_API_ORIGIN` phải là địa chỉ gateway mà người nhận
+  mở được.
+- Dùng chung cấu hình `SMTP_*` với identity; để trống `SMTP_HOST` thì chỉ ghi log. Số "đã mở" chỉ là ước lượng (nhiều
+  ứng dụng mail chặn ảnh hoặc tự tải trước).

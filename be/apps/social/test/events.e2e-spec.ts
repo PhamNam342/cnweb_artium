@@ -171,6 +171,10 @@ describe('Events (e2e)', () => {
 
   afterAll(async () => {
     const ids = everyone.map((u) => u.id);
+    await ds.query(
+      `DELETE FROM outbox WHERE aggregate_id IN (SELECT id FROM events WHERE organizer_id = ANY($1))`,
+      [ids],
+    );
     await ds.query(`DELETE FROM events WHERE organizer_id = ANY($1)`, [ids]);
     await ds.query(`DELETE FROM notifications WHERE user_id = ANY($1)`, [ids]);
     await ds.query(`DELETE FROM follows WHERE followee_id = ANY($1)`, [ids]);
@@ -347,6 +351,22 @@ describe('Events (e2e)', () => {
       expect(await notes(a.id, 'event.registered')).toHaveLength(1);
       expect(await notes(b.id, 'event.waitlisted')).toHaveLength(1);
       expect(await notes(org.id, 'organizer.event.registered')).toHaveLength(2);
+      // CRM: mỗi lượt đăng ký (kể cả chờ) => 1 event để thêm khách vào danh bạ người tổ chức
+      const crm = await ds.query<
+        { payload: { userId: string; status: string } }[]
+      >(
+        `SELECT payload FROM outbox WHERE aggregate_id = $1 AND event_type = 'social.event.registered'`,
+        [id],
+      );
+      expect(
+        crm.map((r) => [r.payload.userId, r.payload.status]).sort(),
+      ).toEqual(
+        [
+          [a.id, 'registered'],
+          [b.id, 'waitlisted'],
+          [c.id, 'registered'],
+        ].sort(),
+      );
     });
 
     it('hủy đăng ký => người chờ được đôn lên và được báo', async () => {

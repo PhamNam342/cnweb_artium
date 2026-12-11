@@ -103,7 +103,25 @@ export const SocialEvents = {
   ReactionChanged: 'social.reaction.changed',
   /** Số bình luận của một đối tượng vừa đổi (issue 02). */
   CommentChanged: 'social.comment.changed',
+  /** Có người đăng ký sự kiện (kể cả vào danh sách chờ) => CRM thêm vào danh bạ người tổ chức. */
+  EventRegistered: 'social.event.registered',
+  /** Người dùng mở cuộc trò chuyện mới với một nghệ sĩ => CRM thêm vào danh bạ nghệ sĩ. */
+  InquiryStarted: 'social.inquiry.started',
 } as const;
+
+export interface EventRegisteredPayload {
+  eventId: string;
+  eventTitle: string;
+  organizerId: string;
+  userId: string;
+  status: 'registered' | 'waitlisted';
+}
+
+export interface InquiryStartedPayload {
+  conversationId: string;
+  sellerId: string;
+  userId: string;
+}
 
 /**
  * Mang SỐ ĐẾM MỚI NHẤT (không phải +1 / -1): consumer nhận trùng hoặc sai thứ tự vẫn ra đúng.
@@ -182,6 +200,9 @@ export interface InvoicePaidPayload {
   invoiceNumber: string;
   sellerId: string;
   buyerId: string | null;
+  /** Thông tin khách ghi trên hóa đơn (CRM thêm vào danh bạ khi khách không có tài khoản). */
+  customerEmail?: string;
+  customerName?: string;
   totalAmount: number;
   paidAt: string;
   /** Dòng hóa đơn gắn với tác phẩm (dòng dịch vụ không có). */

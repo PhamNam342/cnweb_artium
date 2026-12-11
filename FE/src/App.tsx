@@ -29,6 +29,11 @@ import { OrderDetailPage } from './commerce/OrderDetailPage';
 import { OrdersPage } from './commerce/OrdersPage';
 import { SellerOrdersPage } from './commerce/SellerOrdersPage';
 import { AppLayout, RequireSeller, SiteLayout, StudioLayout } from './studio/StudioLayout';
+import { ContactsPage } from './crm/ContactsPage';
+import { CampaignsPage } from './crm/CampaignsPage';
+import { CampaignPage } from './crm/CampaignPage';
+import { PrivateViewGuestsPage, PrivateViewPage, PrivateViewsPage } from './crm/PrivateViewsPage';
+import { PublicPrivateViewPage } from './crm/PublicPrivateViewPage';
 import type { ReactNode } from 'react';
 
 /** Đổi id => dựng lại trang sửa (không giữ state của tác phẩm trước). */
@@ -74,6 +79,22 @@ function EventRoute() {
 function LegacyEventRoute() {
   const { id } = useParams();
   return <Navigate to={`/events/${id}`} replace />;
+}
+
+/** Đổi chiến dịch => dựng lại trang. */
+function CampaignRoute() {
+  const { id } = useParams();
+  return <CampaignPage key={id} />;
+}
+
+function PrivateViewRoute() {
+  const { id } = useParams();
+  return <PrivateViewPage key={id} />;
+}
+
+function PrivateViewGuestsRoute() {
+  const { id } = useParams();
+  return <PrivateViewGuestsPage key={id} />;
 }
 
 function ArtworkRoute() {
@@ -162,6 +183,13 @@ export default function App() {
       <Route path="/studio/invoices/:id" element={studio(<InvoiceEditRoute />)} />
       <Route path="/studio/promotions" element={studio(<PromotionsPage />)} />
       <Route path="/studio/payouts" element={studio(<PayoutsPage />)} />
+      <Route path="/studio/contacts" element={studio(<ContactsPage />)} />
+      <Route path="/studio/campaigns" element={studio(<CampaignsPage />)} />
+      <Route path="/studio/campaigns/:id" element={studio(<CampaignRoute />)} />
+      <Route path="/studio/private-views" element={studio(<PrivateViewsPage />)} />
+      <Route path="/studio/private-views/:id" element={studio(<PrivateViewRoute />)} />
+      <Route path="/studio/private-views/:id/guests" element={studio(<PrivateViewGuestsRoute />)} />
+      <Route path="/pv/:token" element={<PublicPrivateViewPage />} />
       <Route path="/studio/events" element={<Navigate to="/events" replace />} />
       <Route path="/studio/events/new" element={<Navigate to="/events?create=1" replace />} />
       <Route path="/studio/events/:id" element={<LegacyEventRoute />} />

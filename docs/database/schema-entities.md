@@ -1026,10 +1026,45 @@ PROJECTION từ catalog (catalog.artwork.*): chủ tác phẩm + có đang công
 ## 8. CRM Service — `crm_db`
 
 Công cụ cho seller: danh bạ khách hàng, phân khúc, email campaign, private view.
+API: `/api/crm/contacts`, `/api/crm/segments`, `/api/crm/campaigns`, `/api/crm/private-views` (seller / admin);
+công khai (không đăng nhập): `/api/crm/pv/:token`, `/api/crm/t/:recipientId/open.gif | click`, `/api/crm/unsubscribe/:contactId` — đều ký HMAC bằng `CRM_LINK_SECRET`.
+
+### `user_summaries` (projection)
+
+Email + tên người dùng từ event identity — để thêm khách vào danh bạ khi họ mua / đăng ký sự kiện / nhắn tin, và lấy tên + email nghệ sĩ khi gửi mail.
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `user_id` | `uuid` | PK | REF → `identity.users` |
+| `email` | `varchar(320)` | NOT NULL | chữ thường |
+| `full_name` | `varchar(255)` | NOT NULL |  |
+| `seller_slug` | `varchar(80)` | NULL | từ identity.seller_profile.upserted; khác NULL = nghệ sĩ |
+| `updated_at` | `timestamptz` | NOT NULL | thời điểm event; event cũ hơn không ghi đè |
+
+### `artwork_summaries` (projection)
+
+Tác phẩm từ event catalog — để chọn tác phẩm cho private view (chỉ của chính seller, chưa bị gỡ).
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `artwork_id` | `uuid` | PK | REF → `catalog.artworks` |
+| `seller_id` | `uuid` | NOT NULL |  |
+| `title` | `varchar(255)` | NOT NULL |  |
+| `cover_image_url` | `varchar(1024)` | NULL |  |
+| `price` | `bigint` | NULL |  |
+| `status` | `varchar(32)` | NOT NULL | status catalog; `archived` khi bị gỡ, `deleted` khi sync không còn thấy |
+| `is_public` | `boolean` | NOT NULL | published \| sold_out |
+| `updated_at` | `timestamptz` | NOT NULL |  |
+
+- **Index:** `(seller_id)`
+- Bù dữ liệu cũ / event bị lỡ: `npm run sync:crm` (seed cũng tự gọi).
 
 ### `contacts`
 
-Danh bạ khách của từng seller. Chỉ số mua là projection từ event commerce.order.paid.
+Danh bạ khách của từng seller. Tự thêm / cập nhật từ event: `commerce.order.paid` (tách theo từng seller trong đơn, cộng số đơn + tổng chi),
+`commerce.invoice.paid` (theo email trên hóa đơn), `social.event.registered`, `social.inquiry.started`.
+Khớp khách theo `user_id` trước, rồi theo email; giữ nguồn đầu tiên; seller không thành khách của chính mình.
+Hoàn tiền chưa trừ vào `total_spent`.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
@@ -1050,7 +1085,8 @@ Danh bạ khách của từng seller. Chỉ số mua là projection từ event c
 | `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
 - **Unique:** `(seller_id, email)`
-- **Index:** `(seller_id, status)`
+- **Check:** `email = lower(email)`, `total_orders >= 0`, `total_spent >= 0`
+- **Index:** `(seller_id, status)`, `(seller_id, user_id)`
 
 ### `segments`
 
@@ -1062,13 +1098,15 @@ Phân khúc khách: static (thêm tay) hoặc dynamic (theo rules, tính lại �
 | `seller_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
 | `name` | `varchar(255)` | NOT NULL |  |
 | `type` | `segment_type` | NOT NULL | static \| dynamic |
-| `rules` | `jsonb` | NULL | dynamic: [{field, op, value}] |
+| `rules` | `jsonb` | NULL | dynamic: [{field, op, value}] — field: total_spent \| total_orders \| last_order_days \| created_days \| source \| tag; op: gte \| lte \| eq \| neq; các điều kiện AND với nhau |
 | `member_count` | `int` | NOT NULL, DEFAULT `0` |  |
 | `last_computed_at` | `timestamptz` | NULL |  |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 | `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
+- **Check:** `(type = 'dynamic') = (rules IS NOT NULL)`
 - **Index:** `(seller_id)`
+- Nhóm dynamic được tính lại khi xem danh sách / chi tiết, khi đếm người nhận và lúc job bắt đầu gửi chiến dịch.
 
 ### `segment_members`
 
@@ -1085,7 +1123,8 @@ Thành viên của segment (thay mảng JSONB customer_segment_ids cũ).
 
 ### `email_campaigns`
 
-Chiến dịch email marketing.
+Chiến dịch email marketing. API nhận nội dung chữ thường, server dựng `body_html` (escape, xuống dòng, tự gắn link).
+Luồng: draft → scheduled (gửi ngay = hẹn giờ lúc này) → job (mỗi 10 giây) chốt danh sách người nhận (khách `active` thuộc các nhóm; không chọn nhóm = tất cả) → sending → sent. Hủy được khi scheduled / sending.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
@@ -1135,10 +1174,12 @@ Trạng thái gửi/mở/click cho từng contact.
 
 - **Unique:** `(campaign_id, contact_id)`
 - **Index:** `(campaign_id, status)`
+- Email gửi đi: link được bọc qua `/api/crm/t/:id/click` (ghi `clicked_at`, chỉ chuyển hướng tới http/https), ảnh 1x1 `/api/crm/t/:id/open.gif` (ghi `opened_at`), header `List-Unsubscribe`. Lần mở / click đầu của mỗi người mới cộng vào `opened_count` / `clicked_count`.
 
 ### `private_views`
 
-Phòng xem riêng cho khách VIP qua link có token (chỉ lưu hash).
+Phòng xem riêng cho khách VIP qua link có token. Token = HMAC(`CRM_LINK_SECRET`, `pv.<id>.<link_version>`) nên luôn hiện lại được link cho seller, DB chỉ lưu SHA-256 của token.
+Đổi link = `link_version + 1` (link cũ hết hiệu lực). Hết hạn / hết lượt xem => 410 và `status = expired`; gia hạn hoặc nới giới hạn mở lại.
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
@@ -1146,8 +1187,9 @@ Phòng xem riêng cho khách VIP qua link có token (chỉ lưu hash).
 | `seller_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
 | `title` | `varchar(255)` | NOT NULL |  |
 | `description` | `text` | NULL |  |
-| `access_token_hash` | `char(64)` | UNIQUE, NOT NULL |  |
-| `password_hash` | `varchar(255)` | NULL |  |
+| `access_token_hash` | `char(64)` | UNIQUE, NOT NULL | SHA-256 của token |
+| `link_version` | `int` | NOT NULL, DEFAULT `1` | tăng khi đổi link |
+| `password_hash` | `varchar(255)` | NULL | argon2 |
 | `expires_at` | `timestamptz` | NULL |  |
 | `max_views` | `int` | NULL |  |
 | `view_count` | `int` | NOT NULL, DEFAULT `0` |  |
@@ -1157,6 +1199,7 @@ Phòng xem riêng cho khách VIP qua link có token (chỉ lưu hash).
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 | `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
+- **Check:** `max_views IS NULL OR max_views > 0`, `view_count >= 0`, `link_version > 0`
 - **Index:** `(seller_id, status)`
 
 ### `private_view_artworks`
@@ -1183,7 +1226,7 @@ Người được mời xem.
 | `contact_id` | `uuid` | FK → `contacts.id` (SET NULL), NULL |  |
 | `email` | `varchar(320)` | NOT NULL |  |
 | `invited_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
-| `viewed_at` | `timestamptz` | NULL |  |
+| `viewed_at` | `timestamptz` | NULL | ghi khi mở link riêng trong email (`?i=<id>`) |
 
 - **Unique:** `(private_view_id, email)`
 
@@ -1227,20 +1270,22 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 
 | Event (routing key) | Phát bởi | Tiêu thụ bởi |
 | --- | --- | --- |
-| `identity.user.registered` | identity | social (tạo user_summary, gửi email chào mừng) |
-| `identity.user.updated` | identity | social, catalog (cập nhật projection) |
+| `identity.user.registered` | identity | social (tạo user_summary, gửi email chào mừng), crm (user_summaries) |
+| `identity.user.updated` | identity | social, catalog, crm (cập nhật projection) |
 | `identity.email_verification.requested` | identity | identity.mailer (gửi email xác minh qua SMTP; sau này chuyển sang social) |
 | `identity.password_reset.requested` | identity | identity.mailer (gửi email đặt lại mật khẩu qua SMTP; sau này chuyển sang social) |
-| `identity.seller_profile.upserted` | identity | catalog (seller_summaries), social (user_summaries), commerce (seller_summaries) |
-| `catalog.artwork.published / updated / archived` | catalog | social (artwork_summaries), commerce (artwork_summaries: giá, tồn kho cho giỏ hàng) |
+| `identity.seller_profile.upserted` | identity | catalog (seller_summaries), social (user_summaries), commerce (seller_summaries), crm (user_summaries.seller_slug) |
+| `catalog.artwork.published / updated / archived` | catalog | social (artwork_summaries), commerce (artwork_summaries: giá, tồn kho cho giỏ hàng), crm (artwork_summaries cho private view) |
 | `catalog.reservation.succeeded / failed` | catalog | commerce (giữ được hàng => tạo link thanh toán PayOS / VNPay; không giữ được => hủy đơn kèm lý do) |
 | `commerce.order.created` | commerce | catalog (tạo reservation) |
-| `commerce.order.paid` | commerce | catalog (confirm reservation), crm (cập nhật contact), social (thông báo seller + buyer) |
+| `commerce.order.paid` | commerce | catalog (confirm reservation), crm (thêm / cập nhật khách của từng seller trong đơn), social (thông báo seller + buyer) |
 | `commerce.order.cancelled` | commerce | catalog (release reservation), social (thông báo) |
 | `commerce.order.refunded` | commerce | catalog (trả lại kho các tác phẩm thuộc phần đơn chưa gửi) |
-| `commerce.invoice.paid` | commerce | catalog (trừ kho tác phẩm có trong hóa đơn bán nhanh) |
+| `commerce.invoice.paid` | commerce | catalog (trừ kho tác phẩm có trong hóa đơn bán nhanh), crm (thêm khách theo `customerEmail` / `customerName` trên hóa đơn) |
 | `commerce.seller_order.shipped / delivered` | commerce | social (thông báo buyer) |
 | `social.reaction.changed / social.comment.changed` | social | catalog (like_count, comment_count) |
+| `social.event.registered` | social | crm (thêm người đăng ký — kể cả danh sách chờ — vào danh bạ người tổ chức) |
+| `social.inquiry.started` | social | crm (người dùng mở hội thoại mới với nghệ sĩ => thêm vào danh bạ nghệ sĩ) |
 
 ## 11. Enum
 
