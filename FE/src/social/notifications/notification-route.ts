@@ -15,11 +15,20 @@ function str(value: unknown): string | null {
  * - tác phẩm -> `/artworks/:id`
  * - moment -> `/moments`
  * - sự kiện -> `/events/:id`; có người đăng ký (gửi người tổ chức) -> `/events/:id/guests`
+ * - `report.resolved` (gửi người báo cáo) -> `/home` (nội dung có thể đã bị gỡ)
+ * - `moderation.content_hidden` (gửi chủ nội dung) -> trang sửa tác phẩm / sự kiện / nơi có bình luận
  */
 export function resolveNotificationPath(n: NotificationItem): string {
   if (n.type === 'social.message.received') {
     const conversationId = str(n.data.conversationId);
     return conversationId ? `/messages/${conversationId}` : '/messages';
+  }
+  if (n.type === 'report.resolved') return '/home';
+  if (n.type === 'moderation.content_hidden') {
+    if (n.targetType === 'artwork' && n.targetId) return `/studio/artworks/${n.targetId}/edit`;
+    if (n.targetType === 'event' && n.targetId) return `/events/${n.targetId}`;
+    const onArtwork = n.data.targetType === 'artwork' ? str(n.data.targetId) : null;
+    return onArtwork ? `/artworks/${onArtwork}` : '/home';
   }
   const eventId = str(n.data.eventId) ?? (n.targetType === 'event' ? n.targetId : null);
   if (eventId) {

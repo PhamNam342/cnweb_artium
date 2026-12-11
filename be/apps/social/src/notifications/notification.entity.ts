@@ -29,6 +29,10 @@ export const NotificationTypes = {
   EventCancelled: 'event.cancelled',
   OrganizerEventRegistered: 'organizer.event.registered',
   FollowedArtistEventPublished: 'followed_artist.event.published',
+  /** Báo cáo vi phạm của bạn đã được xử lý (gửi người báo cáo). */
+  ReportResolved: 'report.resolved',
+  /** Nội dung của bạn bị quản trị viên ẩn / gỡ (gửi chủ nội dung). */
+  ContentModerated: 'moderation.content_hidden',
 } as const;
 
 export type NotificationType =

@@ -45,6 +45,9 @@ const cm = {
 ])
 @Index('idx_artworks_status_published', ['status', 'publishedAt'])
 @Index('idx_artworks_folder', ['folderId'])
+@Index('idx_artworks_moderation_hidden', ['moderationHiddenAt'], {
+  where: '"moderation_hidden_at" IS NOT NULL',
+})
 export class Artwork {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -166,6 +169,21 @@ export class Artwork {
 
   @Column({ name: 'comment_count', type: 'int', default: 0 })
   commentCount!: number;
+
+  /** Quản trị viên ẩn vì vi phạm — không hiện công khai, người bán không đăng lại được. */
+  @Column({ name: 'moderation_hidden_at', type: 'timestamptz', nullable: true })
+  moderationHiddenAt!: Date | null;
+
+  @Column({
+    name: 'moderation_reason',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
+  moderationReason!: string | null;
+
+  @Column({ name: 'moderated_by', type: 'uuid', nullable: true })
+  moderatedBy!: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

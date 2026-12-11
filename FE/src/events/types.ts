@@ -65,6 +65,8 @@ export interface EventDetail extends EventSummary {
   isOrganizer: boolean;
   /** Figma "Guests": Going / Maybe / Invited. */
   guestStats: { going: number; maybe: number; invited: number };
+  /** Chỉ người tổ chức thấy: sự kiện đang bị quản trị viên ẩn. */
+  moderation?: { hiddenAt: string; reason: string | null } | null;
 }
 
 export type InviteRsvp = 'pending' | 'going' | 'maybe' | 'not_going';

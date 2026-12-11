@@ -62,6 +62,14 @@ export class ReservationsService {
       p.items.map((i) => i.artworkId),
     );
     const byId = new Map(artworks.map((a) => [a.id, a]));
+    const inactive = new Set(
+      (
+        await m.query<{ seller_id: string }[]>(
+          `SELECT seller_id FROM seller_summaries WHERE seller_id = ANY($1) AND NOT is_active`,
+          [artworks.map((a) => a.sellerId)],
+        )
+      ).map((r) => r.seller_id),
+    );
     const problems: ReservationProblem[] = [];
     for (const item of p.items) {
       const a = byId.get(item.artworkId);
@@ -69,22 +77,24 @@ export class ReservationsService {
         ? 'Tác phẩm không tồn tại'
         : a.deletedAt
           ? 'Tác phẩm đã bị xóa'
-          : a.sellerId !== item.sellerId
-            ? 'Thông tin người bán không khớp'
-            : a.sellerId === p.buyerId
-              ? 'Không thể mua tác phẩm của chính mình'
-              : a.listingType !== ListingType.ForSale ||
-                  a.status !== ArtworkStatus.Published
-                ? a.status === ArtworkStatus.SoldOut
-                  ? 'Tác phẩm đã hết hàng'
-                  : 'Tác phẩm không còn mở bán'
-                : Number(a.price) !== item.unitPrice
-                  ? 'Giá tác phẩm vừa thay đổi'
-                  : a.quantityAvailable < item.quantity
-                    ? a.quantityAvailable === 0
-                      ? 'Tác phẩm đã hết hàng'
-                      : `Chỉ còn ${a.quantityAvailable} bản`
-                    : null;
+          : a.moderationHiddenAt || inactive.has(a.sellerId)
+            ? 'Tác phẩm không còn mở bán'
+            : a.sellerId !== item.sellerId
+              ? 'Thông tin người bán không khớp'
+              : a.sellerId === p.buyerId
+                ? 'Không thể mua tác phẩm của chính mình'
+                : a.listingType !== ListingType.ForSale ||
+                    a.status !== ArtworkStatus.Published
+                  ? a.status === ArtworkStatus.SoldOut
+                    ? 'Tác phẩm đã hết hàng'
+                    : 'Tác phẩm không còn mở bán'
+                  : Number(a.price) !== item.unitPrice
+                    ? 'Giá tác phẩm vừa thay đổi'
+                    : a.quantityAvailable < item.quantity
+                      ? a.quantityAvailable === 0
+                        ? 'Tác phẩm đã hết hàng'
+                        : `Chỉ còn ${a.quantityAvailable} bản`
+                      : null;
       if (reason) problems.push({ artworkId: item.artworkId, reason });
     }
 

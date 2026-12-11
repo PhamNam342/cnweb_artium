@@ -242,6 +242,13 @@ export function ArtworkEditorPage() {
           </span>
         )}
       </header>
+      {artwork?.moderation && (
+        <p className="alert alert--error" role="status">
+          Tác phẩm đang bị quản trị viên ẩn
+          {artwork.moderation.reason ? `: ${artwork.moderation.reason}` : ''}. Bạn vẫn sửa được
+          nhưng chưa đăng lại được — liên hệ hỗ trợ Artium nếu cho rằng đây là nhầm lẫn.
+        </p>
+      )}
 
       <ol className="stepper" aria-label="Các bước">
         {STEPS.map((label, i) => (

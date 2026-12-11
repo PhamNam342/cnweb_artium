@@ -429,6 +429,9 @@ export class EventInvitesService {
     if (ev.endsAt.getTime() <= Date.now()) {
       throw new BadRequestException('Sự kiện đã kết thúc');
     }
+    if (ev.moderationHiddenAt) {
+      throw new BadRequestException('Sự kiện đang bị quản trị viên ẩn');
+    }
   }
 
   private async ownInvite(

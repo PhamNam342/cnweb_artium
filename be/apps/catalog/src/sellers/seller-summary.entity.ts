@@ -18,6 +18,10 @@ export class SellerSummary {
   @Column({ name: 'is_verified', type: 'boolean', default: false })
   isVerified!: boolean;
 
+  /** false khi tài khoản nghệ sĩ bị khóa => tác phẩm không hiện công khai, không mua được. */
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive!: boolean;
+
   @Column({ name: 'updated_at', type: 'timestamptz' })
   updatedAt!: Date;
 }

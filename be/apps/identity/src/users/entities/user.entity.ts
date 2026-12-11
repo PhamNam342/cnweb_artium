@@ -63,6 +63,18 @@ export class User {
   })
   status!: UserStatus;
 
+  /** Thời điểm quản trị viên khóa tài khoản (NULL khi đang hoạt động). */
+  @Column({ name: 'suspended_at', type: 'timestamptz', nullable: true })
+  suspendedAt!: Date | null;
+
+  @Column({
+    name: 'suspension_reason',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
+  suspensionReason!: string | null;
+
   @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
   emailVerifiedAt!: Date | null;
 

@@ -1,5 +1,5 @@
 import { PageQueryDto } from '@app/common';
-import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -123,6 +123,13 @@ export class SetVerificationDto {
   })
   @IsEnum(SellerVerificationStatus)
   status!: SellerVerificationStatus;
+
+  /** Lý do từ chối / ghi chú cho người bán. */
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string | null;
 }
 
 export class SlugQueryDto {

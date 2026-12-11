@@ -20,6 +20,10 @@ export class UserSummary {
   @Column({ type: 'varchar', length: 320, nullable: true })
   email!: string | null;
 
+  /** false khi tài khoản bị quản trị viên khóa (identity.user.updated status=suspended). */
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive!: boolean;
+
   /** NULL nếu không phải nghệ sĩ. */
   @Column({ name: 'seller_slug', type: 'varchar', length: 120, nullable: true })
   sellerSlug!: string | null;

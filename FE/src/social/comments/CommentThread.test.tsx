@@ -134,7 +134,7 @@ describe('CommentThread', () => {
     expect(composer()).toHaveValue('chữ quan trọng');
   });
 
-  it('chỉ hiện Sửa / Xóa theo canEdit / canDelete', async () => {
+  it('chỉ hiện Sửa / Xóa theo canEdit / canDelete; bình luận người khác có "Báo cáo"', async () => {
     const user = userEvent.setup();
     renderThread([
       comment({ id: 'mine', canEdit: true, canDelete: true }),
@@ -143,7 +143,7 @@ describe('CommentThread', () => {
     ]);
     await screen.findByText('Nội dung mine');
     const menus = screen.getAllByRole('button', { name: 'Thao tác với bình luận' });
-    expect(menus).toHaveLength(2); // bình luận "other" không có menu
+    expect(menus).toHaveLength(3); // "other" chỉ có Báo cáo
 
     await user.click(menus[0]);
     let list = screen.getByRole('menu');
@@ -155,6 +155,13 @@ describe('CommentThread', () => {
     list = screen.getByRole('menu');
     expect(within(list).queryByRole('menuitem', { name: 'Sửa' })).not.toBeInTheDocument();
     expect(within(list).getByRole('menuitem', { name: 'Xóa' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(menus[2]);
+    list = screen.getByRole('menu');
+    expect(within(list).queryByRole('menuitem', { name: 'Xóa' })).not.toBeInTheDocument();
+    await user.click(within(list).getByRole('menuitem', { name: 'Báo cáo' }));
+    expect(screen.getByRole('dialog', { name: 'Báo cáo bình luận' })).toBeInTheDocument();
   });
 
   it('xóa câu gốc còn trả lời => hiện "Bình luận đã bị xóa"; không còn trả lời => biến mất', async () => {

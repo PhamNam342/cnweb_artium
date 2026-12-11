@@ -1,7 +1,7 @@
 import type { AuthUser, Page } from '@app/common';
 import { EventRegisteredPayload, SocialEvents } from '@app/contracts';
 import { OutboxService } from '@app/database';
-import { toPage } from '@app/common';
+import { toPage, UserRole } from '@app/common';
 import { CloudinaryService, UploadTicket } from '@app/storage';
 import {
   BadRequestException,
@@ -97,6 +97,8 @@ export interface EventDetailView extends EventSummaryView {
   isOrganizer: boolean;
   /** Figma "Guests": Tham dự (lượt đăng ký giữ chỗ) / Có thể (phản hồi lời mời) / Đã mời. */
   guestStats: { going: number; maybe: number; invited: number };
+  /** Chỉ người tổ chức thấy: sự kiện đang bị quản trị viên ẩn. */
+  moderation: { hiddenAt: string; reason: string | null } | null;
 }
 
 export interface RegistrationView {
@@ -128,6 +130,10 @@ export interface MyRegistrationItem {
 export type EventUploadTicket = UploadTicket;
 
 const FALLBACK_NAME = 'Người dùng Artium';
+
+/** Điều kiện SQL "được hiện công khai" (alias e): không bị ẩn, người tổ chức không bị khóa. */
+export const EVENT_VISIBLE_SQL = `e.moderation_hidden_at IS NULL AND NOT EXISTS (
+  SELECT 1 FROM user_summaries us_mod WHERE us_mod.user_id = e.organizer_id AND NOT us_mod.is_active)`;
 
 @Injectable()
 export class EventsService {
@@ -440,6 +446,7 @@ export class EventsService {
       .createQueryBuilder('e')
       .where('e.status = :status', { status: EventStatus.Published })
       .andWhere('e.visibility = :vis', { vis: EventVisibility.Public })
+      .andWhere(EVENT_VISIBLE_SQL)
       .skip((q.page - 1) * q.pageSize)
       .take(q.pageSize);
     if (q.when === 'past') {
@@ -472,6 +479,13 @@ export class EventsService {
     const ev = await this.ds.getRepository(Event).findOne({ where: { id } });
     const isOrganizer = !!viewer && ev?.organizerId === viewer.id;
     if (!ev || (ev.status === EventStatus.Draft && !isOrganizer)) {
+      throw new NotFoundException(EVENT_NOT_FOUND);
+    }
+    if (
+      !isOrganizer &&
+      viewer?.role !== UserRole.Admin &&
+      !(await this.isVisible(ev))
+    ) {
       throw new NotFoundException(EVENT_NOT_FOUND);
     }
     const artRows = await this.ds.query<
@@ -528,6 +542,13 @@ export class EventsService {
       myRegistration,
       isOrganizer,
       guestStats: stats,
+      moderation:
+        isOrganizer && ev.moderationHiddenAt
+          ? {
+              hiddenAt: ev.moderationHiddenAt.toISOString(),
+              reason: ev.moderationReason,
+            }
+          : null,
     };
   }
 
@@ -760,10 +781,20 @@ export class EventsService {
       where: { id },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!ev || ev.status === EventStatus.Draft) {
+    if (!ev || ev.status === EventStatus.Draft || !(await this.isVisible(ev))) {
       throw new NotFoundException(EVENT_NOT_FOUND);
     }
     return ev;
+  }
+
+  /** Không bị quản trị viên ẩn và người tổ chức không bị khóa. */
+  async isVisible(ev: Event): Promise<boolean> {
+    if (ev.moderationHiddenAt) return false;
+    const [row] = await this.ds.query<{ inactive: boolean }[]>(
+      `SELECT EXISTS (SELECT 1 FROM user_summaries WHERE user_id = $1 AND NOT is_active) AS inactive`,
+      [ev.organizerId],
+    );
+    return !row?.inactive;
   }
 
   /** Sự kiện của chính người gọi; của người khác => 404 (không lộ là có tồn tại). */

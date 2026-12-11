@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { publicApi } from '../artworks/artworks-api';
 import type { ArtworkStats } from '../artworks/types';
 import { useAuth } from '../auth/auth-context';
+import { ReportButton } from '../social/ReportDialog';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ArtistEvents } from '../events/ArtistEvents';
@@ -199,6 +200,14 @@ export function ArtistPage() {
                   <Icon name="messages" size={18} />
                   {openingChat ? 'Đang mở…' : 'Nhắn tin'}
                 </button>
+                {user && (
+                  <ReportButton
+                    targetType="user"
+                    targetId={p.userId}
+                    className="artist__btn"
+                    label="Báo cáo"
+                  />
+                )}
               </>
             )}
             <button type="button" className="artist__btn" onClick={() => void share()}>

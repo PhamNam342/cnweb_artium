@@ -70,6 +70,8 @@ export interface Artwork {
   images: ArtworkImage[];
   tags: Tag[];
   folderId?: string | null;
+  /** Chỉ chủ tác phẩm thấy: đang bị quản trị viên ẩn. */
+  moderation?: { hiddenAt: string; reason: string | null } | null;
   createdAt: string;
   updatedAt: string;
 }

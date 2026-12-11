@@ -5,6 +5,7 @@ import { useAuth } from '../auth/auth-context';
 import { INTEREST_OPTIONS } from '../lib/options';
 import { AvatarEditor } from '../profile/AvatarEditor';
 import { PasswordSection } from '../profile/PasswordSection';
+import { VerificationSection } from '../profile/VerificationSection';
 import { FollowStats } from '../social/follows/FollowStats';
 
 const ROLE_LABEL = {
@@ -67,6 +68,7 @@ export function ProfilePage() {
         </dl>
       </section>
       <PasswordSection />
+      {user.role === 'seller' && <VerificationSection />}
       {user.role === 'seller' && (
         <section className="studio-cta" aria-label="Studio">
           <div>

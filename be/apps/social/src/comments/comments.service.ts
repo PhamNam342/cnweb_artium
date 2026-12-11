@@ -208,6 +208,30 @@ export class CommentsService {
     });
   }
 
+  /**
+   * Quản trị viên gỡ bình luận vi phạm: xóa mềm + đánh dấu moderated_at, cập nhật số đếm.
+   * Trả về bình luận (để báo cho tác giả) hoặc null nếu đã bị xóa trước đó.
+   */
+  async moderate(m: EntityManager, id: string): Promise<Comment | null> {
+    const c = await m.findOne(Comment, {
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!c) throw new NotFoundException(COMMENT_NOT_FOUND);
+    if (c.deletedAt) return null;
+    c.deletedAt = new Date();
+    c.moderatedAt = c.deletedAt;
+    await m.save(c);
+    if (c.parentId) {
+      await m.query(
+        `UPDATE comments SET reply_count = GREATEST(reply_count - 1, 0) WHERE id = $1`,
+        [c.parentId],
+      );
+    }
+    await this.syncCount(m, c.targetType, c.targetId, c.targetOwnerId);
+    return c;
+  }
+
   /** Đếm lại bình luận chưa xóa (tính cả trả lời), ghi vào đối tượng và outbox. */
   private async syncCount(
     m: EntityManager,

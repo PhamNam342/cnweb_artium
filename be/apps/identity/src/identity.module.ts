@@ -9,6 +9,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { join } from 'node:path';
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { IdentityConfigModule } from './config/identity-config.module';
 import { identityEnvSchema } from './config/identity-env';
@@ -39,6 +40,7 @@ import { UsersModule } from './users/users.module';
     SellersModule,
     OnboardingModule,
     MailModule,
+    AdminModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

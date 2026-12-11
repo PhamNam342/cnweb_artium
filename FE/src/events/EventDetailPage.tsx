@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
+import { ReportButton } from '../social/ReportDialog';
 import { EventFormModal } from './EventFormModal';
 import { calendarUrl, inviteNotice } from './event-utils';
 import { EventInviteModal } from './EventInviteModal';
@@ -122,7 +123,21 @@ export function EventDetailPage() {
                 />
               </div>
             ) : (
-              <RegisterActions event={e} onChange={setEvent} />
+              <>
+                <RegisterActions event={e} onChange={setEvent} />
+                {e.status !== 'draft' && (
+                  <div className="ev-actions ev-actions--links">
+                    <ReportButton targetType="event" targetId={e.id} />
+                  </div>
+                )}
+              </>
+            )}
+            {e.moderation && (
+              <p className="alert alert--error ev-moderation" role="status">
+                Sự kiện đang bị quản trị viên ẩn khỏi trang công khai
+                {e.moderation.reason ? `: ${e.moderation.reason}` : ''}. Khách không xem và đăng ký
+                được; liên hệ hỗ trợ Artium nếu cho rằng đây là nhầm lẫn.
+              </p>
             )}
             {notice && (
               <p className="ev-hint" role="status">

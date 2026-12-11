@@ -4,6 +4,7 @@ import { publicApi } from '../artworks/artworks-api';
 import type { PublicArtwork } from '../artworks/types';
 import { formatDimensions, formatVnd, fromKg } from '../artworks/units';
 import { useAuth } from '../auth/auth-context';
+import { ReportButton } from '../social/ReportDialog';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
@@ -269,6 +270,14 @@ export function ArtworkPage() {
             {inquiryError && (
               <p className="artwork-inquiry__error" role="alert">
                 {inquiryError}
+              </p>
+            )}
+            {user && !isOwner && isPublic && <ReportButton targetType="artwork" targetId={a.id} />}
+            {isOwner && a.moderation && (
+              <p className="alert alert--error" role="status">
+                Tác phẩm đang bị quản trị viên ẩn
+                {a.moderation.reason ? `: ${a.moderation.reason}` : ''}. Người khác không xem và mua
+                được.
               </p>
             )}
           </div>

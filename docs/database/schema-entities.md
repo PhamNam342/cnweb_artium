@@ -51,10 +51,10 @@ Tổng cộng **5 service có database**, **59 bảng nghiệp vụ** (+ `outbox
 
 | Prefix | Service |
 | --- | --- |
-| `/api/auth, /api/users, /api/sellers` | identity :3001 |
-| `/api/artworks, /api/folders, /api/tags, /api/uploads` | catalog :3002 |
-| `/api/cart, /api/orders, /api/seller-orders, /api/payments, /api/promotions, /api/invoices, /api/payouts, /api/webhooks/payos, /api/webhooks/vnpay` | commerce :3003 |
-| `/api/follows, /api/reactions, /api/comments, /api/moments, /api/moodboards, /api/reviews, /api/events, /api/conversations, /api/notifications` | social :3004 |
+| `/api/auth, /api/users, /api/sellers, /api/admin/users, /api/admin/sellers, /api/admin/audit-logs` | identity :3001 |
+| `/api/artworks, /api/folders, /api/tags, /api/uploads, /api/admin/artworks` | catalog :3002 |
+| `/api/cart, /api/orders, /api/seller-orders, /api/payments, /api/promotions, /api/invoices, /api/payouts, /api/webhooks/payos, /api/webhooks/vnpay, /api/admin/sales` | commerce :3003 |
+| `/api/follows, /api/reactions, /api/comments, /api/moments, /api/moodboards, /api/reviews, /api/events, /api/conversations, /api/notifications, /api/reports, /api/admin/reports, /api/admin/content` | social :3004 |
 | `/api/crm` | crm :3005 |
 
 ## 4. Identity Service — `identity_db`
@@ -75,6 +75,8 @@ Tài khoản trung tâm. Email lưu dạng lowercase.
 | `phone` | `varchar(20)` | NULL |  |
 | `role` | `user_role` | NOT NULL, DEFAULT `'collector'` | mỗi tài khoản 1 vai trò: collector \| seller \| admin |
 | `status` | `user_status` | NOT NULL, DEFAULT `'active'` | active \| suspended |
+| `suspended_at` | `timestamptz` | NULL | quản trị viên khóa lúc nào (NULL khi đang hoạt động) |
+| `suspension_reason` | `varchar(500)` | NULL | lý do khóa |
 | `email_verified_at` | `timestamptz` | NULL | NULL = chưa xác minh |
 | `city` | `varchar(100)` | NULL | tỉnh/thành, nhập khi onboarding |
 | `interests` | `text[]` | NOT NULL, DEFAULT `'{}'` | slug thể loại quan tâm, VD: son-dau, nhiep-anh |
@@ -160,11 +162,31 @@ Hồ sơ người bán (nghệ sĩ/gallery), 1-1 với user có role seller. Th�
 | `business_address` | `jsonb` | NULL |  |
 | `verification_status` | `seller_verification_status` | NOT NULL, DEFAULT `'unverified'` | unverified \| pending \| verified \| rejected |
 | `verified_at` | `timestamptz` | NULL |  |
+| `verification_requested_at` | `timestamptz` | NULL | lần gửi yêu cầu xác minh gần nhất (hàng chờ duyệt) |
+| `verification_note` | `varchar(500)` | NULL | ghi chú / lý do từ chối của quản trị viên (nghệ sĩ thấy) |
 | `is_featured` | `boolean` | NOT NULL, DEFAULT `false` |  |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 | `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
 - **Index:** `(verification_status, is_featured)`
+
+### `admin_audit_logs`
+
+Nhật ký thao tác của quản trị viên (chỉ ghi thêm): khóa / mở khóa tài khoản, đổi vai trò, duyệt / từ chối xác minh nghệ sĩ. Hiện ở trang chi tiết người dùng (`/admin/users/:id`).
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
+| `admin_id` | `uuid` | REF → `users.id`, NOT NULL |  |
+| `action` | `varchar(50)` | NOT NULL | user.suspended \| user.reactivated \| user.role_changed \| seller.verified \| seller.rejected |
+| `target_type` | `varchar(30)` | NOT NULL | user \| seller_profile |
+| `target_id` | `uuid` | NOT NULL |  |
+| `summary` | `varchar(500)` | NOT NULL | mô tả ngắn (kèm lý do) |
+| `meta` | `jsonb` | NOT NULL, DEFAULT `'{}'` |  |
+| `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
+
+- **Index:** `(target_type, target_id, created_at)`
+- **Index:** `(created_at)`
 
 ### `seller_websites`
 
@@ -223,6 +245,9 @@ Tác phẩm/listing. Tiền là VND kiểu bigint (đồng). Kích thước lưu
 | `comment_count` | `int` | NOT NULL, DEFAULT `0` |  |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 | `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
+| `moderation_hidden_at` | `timestamptz` | NULL | quản trị viên ẩn vì vi phạm — không công khai, không mua được, người bán không đăng lại được |
+| `moderation_reason` | `varchar(500)` | NULL | lý do (người bán thấy) |
+| `moderated_by` | `uuid` | REF → `identity.users`, NULL |  |
 | `deleted_at` | `timestamptz` | NULL |  |
 
 - **Index:** `(seller_id, status, created_at)`
@@ -322,6 +347,7 @@ PROJECTION từ identity (event seller_profile.upserted) để hiển thị tên
 | `display_name` | `varchar(255)` | NOT NULL |  |
 | `avatar_url` | `varchar(1024)` | NULL |  |
 | `is_verified` | `boolean` | NOT NULL, DEFAULT `false` |  |
+| `is_active` | `boolean` | NOT NULL, DEFAULT `true` | false khi tài khoản nghệ sĩ bị khóa (payload `ownerActive`) => ẩn mọi tác phẩm, không giữ hàng được |
 | `updated_at` | `timestamptz` | NOT NULL |  |
 
 ## 6. Commerce Service — `commerce_db`
@@ -704,6 +730,7 @@ Comment DUY NHẤT cho mọi đối tượng, hỗ trợ reply 1 cấp qua paren
 | `reply_count` | `int` | NOT NULL, DEFAULT `0` |  |
 | `edited_at` | `timestamptz` | NULL |  |
 | `deleted_at` | `timestamptz` | NULL |  |
+| `moderated_at` | `timestamptz` | NULL | bị quản trị viên gỡ (kèm `deleted_at`) |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
 - **Index:** `(target_type, target_id, created_at)`
@@ -841,6 +868,8 @@ Sự kiện (triển lãm, workshop...). Phiên bản này chỉ hỗ trợ sự
 | `registered_count` | `int` | NOT NULL, DEFAULT `0` |  |
 | `published_at` | `timestamptz` | NULL |  |
 | `cancelled_at` | `timestamptz` | NULL |  |
+| `moderation_hidden_at` | `timestamptz` | NULL | quản trị viên ẩn — chỉ người tổ chức (và admin) còn xem được |
+| `moderation_reason` | `varchar(500)` | NULL |  |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 | `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
 
@@ -967,6 +996,31 @@ Tin nhắn. Typing indicator để ở Redis (TTL), không lưu DB.
 
 - **Index:** `(conversation_id, created_at)`
 
+### `reports`
+
+Báo cáo vi phạm của người dùng (tác phẩm, sự kiện, bình luận, tài khoản). Quản trị viên xem gộp theo đối tượng và xử lý một lần cho mọi báo cáo đang mở: ẩn nội dung (`content_hidden`), khóa tài khoản chủ nội dung (`user_suspended`) hoặc không vi phạm (`no_action` → `dismissed`). Người báo cáo và chủ nội dung nhận thông báo (`report.resolved`, `moderation.content_hidden`).
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |  |
+| `reporter_id` | `uuid` | REF → `identity.users`, NOT NULL |  |
+| `target_type` | `report_target_type` | NOT NULL | artwork \| event \| comment \| user |
+| `target_id` | `uuid` | NOT NULL |  |
+| `target_owner_id` | `uuid` | REF → `identity.users`, NULL | chủ nội dung |
+| `reason` | `report_reason` | NOT NULL | spam \| inappropriate \| copyright \| scam \| harassment \| other |
+| `note` | `varchar(1000)` | NULL |  |
+| `status` | `report_status` | NOT NULL, DEFAULT `'open'` | open \| resolved \| dismissed |
+| `resolution` | `varchar(30)` | NULL | content_hidden \| user_suspended \| no_action |
+| `resolution_note` | `varchar(500)` | NULL |  |
+| `resolved_by` | `uuid` | REF → `identity.users`, NULL |  |
+| `resolved_at` | `timestamptz` | NULL |  |
+| `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` |  |
+
+- **Unique (partial):** `(reporter_id, target_type, target_id) WHERE status = 'open'` — báo cáo trùng trả lại báo cáo cũ
+- **Index:** `(status, created_at)`
+- **Index:** `(target_type, target_id)`
+- Giới hạn API: mỗi người tối đa 20 báo cáo / 24 giờ; không báo cáo nội dung của chính mình.
+
 ### `notifications`
 
 Thông báo in-app (thay activity_feeds + notification_history cũ).
@@ -1030,6 +1084,7 @@ PROJECTION từ identity để hiển thị tên/avatar trong feed, chat, commen
 | `full_name` | `varchar(255)` | NOT NULL |  |
 | `avatar_url` | `varchar(1024)` | NULL |  |
 | `email` | `varchar(320)` | NULL, INDEX | chữ thường — khớp người được mời vào sự kiện với tài khoản |
+| `is_active` | `boolean` | NOT NULL, DEFAULT `true` | false khi tài khoản bị khóa (identity.user.updated status=suspended) => ẩn sự kiện họ tổ chức |
 | `seller_slug` | `varchar(120)` | NULL |  |
 | `updated_at` | `timestamptz` | NOT NULL |  |
 
@@ -1317,6 +1372,9 @@ Exchange `artium.events` (topic) trên RabbitMQ. Service phát ghi vào `outbox`
 
 | Enum | Giá trị |
 | --- | --- |
+| `report_target_type` | artwork \| event \| comment \| user |
+| `report_reason` | spam \| inappropriate \| copyright \| scam \| harassment \| other |
+| `report_status` | open \| resolved \| dismissed |
 | `artwork_status` | draft \| published \| sold_out \| archived |
 | `campaign_status` | draft \| scheduled \| sending \| sent \| cancelled |
 | `collaborator_role` | editor \| viewer |

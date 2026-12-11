@@ -14,13 +14,26 @@ export const ROUTES: ServiceRoute[] = [
     service: 'identity',
     envKey: 'IDENTITY_URL',
     defaultUrl: 'http://localhost:3001',
-    prefixes: ['/api/auth', '/api/users', '/api/sellers'],
+    prefixes: [
+      '/api/auth',
+      '/api/users',
+      '/api/sellers',
+      '/api/admin/users',
+      '/api/admin/sellers',
+      '/api/admin/audit-logs',
+    ],
   },
   {
     service: 'catalog',
     envKey: 'CATALOG_URL',
     defaultUrl: 'http://localhost:3002',
-    prefixes: ['/api/artworks', '/api/folders', '/api/tags', '/api/uploads'],
+    prefixes: [
+      '/api/artworks',
+      '/api/folders',
+      '/api/tags',
+      '/api/uploads',
+      '/api/admin/artworks',
+    ],
   },
   {
     service: 'commerce',
@@ -37,6 +50,7 @@ export const ROUTES: ServiceRoute[] = [
       '/api/refunds',
       '/api/webhooks/payos',
       '/api/webhooks/vnpay',
+      '/api/admin/sales',
     ],
   },
   {
@@ -53,6 +67,9 @@ export const ROUTES: ServiceRoute[] = [
       '/api/events',
       '/api/conversations',
       '/api/notifications',
+      '/api/reports',
+      '/api/admin/reports',
+      '/api/admin/content',
     ],
   },
   {

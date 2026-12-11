@@ -10,7 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'node:crypto';
 import { DataSource, EntityManager, Not, Repository } from 'typeorm';
 import { identityEvents } from '../identity-events';
-import { User } from '../users/entities/user.entity';
+import { User, UserStatus } from '../users/entities/user.entity';
 import {
   CreateSellerProfileDto,
   ReplaceWebsitesDto,
@@ -187,6 +187,8 @@ export class SellersService {
   async setVerification(
     profileId: string,
     status: SellerVerificationStatus,
+    note?: string | null,
+    onSaved?: (m: EntityManager, profile: SellerProfile) => Promise<void>,
   ): Promise<SellerProfile> {
     if (
       ![
@@ -206,11 +208,19 @@ export class SellersService {
       profile.verificationStatus = status;
       profile.verifiedAt =
         status === SellerVerificationStatus.Verified ? new Date() : null;
+      profile.verificationNote = note?.trim() || null;
       await repo.save(profile);
+      const owner = await manager
+        .getRepository(User)
+        .findOneByOrFail({ id: profile.userId });
       await this.outbox.enqueue(
         manager,
-        identityEvents.sellerProfileUpserted(profile),
+        identityEvents.sellerProfileUpserted(
+          profile,
+          owner.status === UserStatus.Active,
+        ),
       );
+      if (onSaved) await onSaved(manager, profile);
       return profile.userId;
     });
     return this.getByUserId(userId);
@@ -222,9 +232,13 @@ export class SellersService {
     if (profile.verificationStatus === SellerVerificationStatus.Verified) {
       throw new BadRequestException('Hồ sơ đã được xác minh');
     }
-    await this.profiles.update(profile.id, {
-      verificationStatus: SellerVerificationStatus.Pending,
-    });
+    if (profile.verificationStatus !== SellerVerificationStatus.Pending) {
+      await this.profiles.update(profile.id, {
+        verificationStatus: SellerVerificationStatus.Pending,
+        verificationRequestedAt: new Date(),
+        verificationNote: null,
+      });
+    }
     return this.getByUserId(userId);
   }
 

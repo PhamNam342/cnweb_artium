@@ -218,4 +218,42 @@ describe('resolveNotificationPath', () => {
       ),
     ).toBe('/moments');
   });
+
+  it('kiểm duyệt: báo cáo đã xử lý về trang chủ, nội dung bị ẩn về nơi sửa', () => {
+    expect(
+      resolveNotificationPath(
+        makeNotif({ type: 'report.resolved', targetType: 'artwork', targetId: 'w1', data: {} }),
+      ),
+    ).toBe('/home');
+    expect(
+      resolveNotificationPath(
+        makeNotif({
+          type: 'moderation.content_hidden',
+          targetType: 'artwork',
+          targetId: 'w1',
+          data: {},
+        }),
+      ),
+    ).toBe('/studio/artworks/w1/edit');
+    expect(
+      resolveNotificationPath(
+        makeNotif({
+          type: 'moderation.content_hidden',
+          targetType: 'event',
+          targetId: 'e1',
+          data: {},
+        }),
+      ),
+    ).toBe('/events/e1');
+    expect(
+      resolveNotificationPath(
+        makeNotif({
+          type: 'moderation.content_hidden',
+          targetType: 'comment',
+          targetId: 'c1',
+          data: { targetType: 'artwork', targetId: 'w2' },
+        }),
+      ),
+    ).toBe('/artworks/w2');
+  });
 });

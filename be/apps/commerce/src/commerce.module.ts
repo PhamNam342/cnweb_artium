@@ -6,6 +6,7 @@ import {
 import { DatabaseModule, OutboxModule } from '@app/database';
 import { Module } from '@nestjs/common';
 import { join } from 'node:path';
+import { AdminModule } from './admin/admin.module';
 import { CartModule } from './cart/cart.module';
 import { CatalogProjectionModule } from './catalog/catalog.module';
 import { commerceEnvSchema } from './config/commerce-env';
@@ -37,6 +38,7 @@ import { RefundsModule } from './refunds/refunds.module';
     InvoicesModule,
     RefundsModule,
     PayoutsModule,
+    AdminModule,
   ],
 })
 export class CommerceModule {}

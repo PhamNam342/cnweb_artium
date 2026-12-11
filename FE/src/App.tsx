@@ -25,6 +25,7 @@ import { InvoicePayPage } from './commerce/InvoicePayPage';
 import { PayoutsPage } from './commerce/PayoutsPage';
 import { PromotionsPage } from './commerce/PromotionsPage';
 import { AdminPage, RequireAdmin } from './admin/AdminPage';
+import { AdminUserPage } from './admin/AdminUserPage';
 import { VnpayReturnPage } from './commerce/VnpayReturnPage';
 import { OrderDetailPage } from './commerce/OrderDetailPage';
 import { OrdersPage } from './commerce/OrdersPage';
@@ -211,6 +212,18 @@ export default function App() {
             <RequireAdmin>
               <AppLayout>
                 <AdminPage />
+              </AppLayout>
+            </RequireAdmin>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/users/:id"
+        element={
+          <RequireAuth>
+            <RequireAdmin>
+              <AppLayout>
+                <AdminUserPage />
               </AppLayout>
             </RequireAdmin>
           </RequireAuth>

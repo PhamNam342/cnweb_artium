@@ -11,6 +11,7 @@ import { socialEnvSchema } from './config/social-env';
 import { CommentsModule } from './comments/comments.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { EventsModule } from './events/events.module';
+import { ReportsModule } from './reports/reports.module';
 import { FollowsModule } from './follows/follows.module';
 import { MomentsModule } from './moments/moments.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -39,6 +40,7 @@ import { TargetsModule } from './targets/targets.module';
     CommentsModule,
     ConversationsModule,
     EventsModule,
+    ReportsModule,
     FollowsModule,
     MomentsModule,
     ReactionsModule,
