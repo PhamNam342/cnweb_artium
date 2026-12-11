@@ -66,6 +66,10 @@ export class Comment {
   @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt!: Date | null;
 
+  /** Bị quản trị viên gỡ (kèm deleted_at). */
+  @Column({ name: 'moderated_at', type: 'timestamptz', nullable: true })
+  moderatedAt!: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }

@@ -844,4 +844,43 @@ describe('Commerce mở rộng (e2e)', () => {
       expect(res.message).toContain('tối thiểu');
     });
   });
+
+  describe('Thống kê quản trị', () => {
+    it('chỉ admin; số liệu khớp dữ liệu, đủ ngày, có việc cần xử lý', async () => {
+      await http().get('/api/admin/sales/stats').set(t(buyer)).expect(403);
+      const st = (
+        await http()
+          .get('/api/admin/sales/stats?days=7')
+          .set(t(admin))
+          .expect(200)
+      ).body as {
+        gmv: number;
+        paidOrders: number;
+        averageOrderValue: number;
+        platformFee: number;
+        pending: { refunds: number; payouts: number };
+        daily: { date: string; orders: number; gmv: number }[];
+        topSellers: { sellerId: string; revenue: number }[];
+      };
+      const [db] = await ds.query<{ gmv: string; n: number }[]>(
+        `SELECT COALESCE(SUM(total_amount), 0) AS gmv, count(*)::int AS n FROM orders
+          WHERE status IN ('paid', 'completed')
+            AND paid_at >= (((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`,
+      );
+      expect(st.gmv).toBe(Number(db.gmv));
+      expect(st.paidOrders).toBe(db.n);
+      expect(st.paidOrders).toBeGreaterThan(0);
+      expect(st.averageOrderValue).toBe(Math.round(st.gmv / st.paidOrders));
+      expect(st.platformFee).toBeGreaterThan(0);
+      expect(st.daily).toHaveLength(7);
+      expect(st.daily.reduce((n, d) => n + d.orders, 0)).toBe(st.paidOrders);
+      expect(st.topSellers.length).toBeGreaterThan(0);
+      const revenues = st.topSellers.map((x) => x.revenue);
+      expect(revenues).toEqual([...revenues].sort((a, b) => b - a));
+      await http()
+        .get('/api/admin/sales/stats?days=1')
+        .set(t(admin))
+        .expect(400);
+    });
+  });
 });

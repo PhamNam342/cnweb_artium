@@ -1,0 +1,550 @@
+/* ===== Trang quản trị — dựa trên token Figma của CRM (thẻ bo 24, bảng pill xám, tab viên) ===== */
+
+.admin-page .admin-nav {
+  overflow-x: auto;
+  padding: 0 16px;
+}
+.admin-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.crm-toolbar__spacer {
+  flex: 1;
+}
+.admin-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.admin-select select {
+  height: 40px;
+  padding: 0 32px 0 12px;
+  border: 1px solid #e3e3e3;
+  border-radius: 8px;
+  background: var(--c-white);
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+}
+
+/* Ô số liệu (Figma "Statistic Card": số đậm + nhãn, nền #fafafa) */
+.admin-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.admin-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 94px;
+  padding: 16px 12px;
+  border: 1px solid var(--c-outline);
+  border-radius: 16px;
+  background: #fafafa;
+  text-align: center;
+}
+.admin-tile__value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--c-black);
+  font-variant-numeric: tabular-nums;
+}
+.admin-tile__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--c-text-2);
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 24px;
+}
+.admin-card {
+  gap: 16px;
+}
+.admin-card__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--c-black);
+}
+.admin-card__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--c-text-2);
+}
+
+/* Biểu đồ (Figma "Sales Statistics": nền xám nhạt, lưới mờ, dữ liệu xanh) */
+.admin-chart {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--c-outline);
+  border-radius: 24px;
+  background: var(--c-surface-low);
+}
+.admin-chart__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.admin-chart__title {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.admin-chart__value {
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.admin-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.admin-chart__grid {
+  stroke: rgba(0, 0, 0, 0.06);
+  stroke-width: 1;
+}
+.admin-chart__base {
+  stroke: #9a9ab0;
+  stroke-width: 1;
+}
+.admin-chart__tick {
+  font-size: 11px;
+  fill: var(--c-text-2);
+}
+.admin-chart__bar {
+  fill: var(--c-primary);
+}
+.admin-chart__bar[data-active] {
+  fill: var(--c-primary-hover);
+}
+
+.admin-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+.admin-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.admin-facts dt {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--c-text-2);
+}
+.admin-facts dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+.admin-facts--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+/* Việc cần xử lý */
+.admin-todos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-todo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #fafafa;
+  font: inherit;
+  text-align: left;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.admin-todo:hover,
+.admin-todo:focus-visible {
+  background: var(--c-primary-soft);
+}
+.admin-todo__label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  font-weight: 500;
+}
+.admin-todo__label small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+.admin-todo__count {
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--c-primary);
+  color: var(--c-white);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Xếp hạng nghệ sĩ */
+.admin-rank {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-rank li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: #fafafa;
+  font-size: 14px;
+}
+.admin-rank__n {
+  width: 20px;
+  font-weight: 700;
+  color: var(--c-text-2);
+}
+.admin-rank__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.admin-rank__name a {
+  color: inherit;
+  font-weight: 500;
+}
+.admin-rank__name small {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.admin-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-reasons li {
+  display: grid;
+  grid-template-columns: 180px 1fr 32px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.admin-reasons__bar {
+  height: 8px;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--c-primary);
+}
+.admin-reasons strong {
+  text-align: right;
+}
+
+/* Bảng */
+.admin-table--users .crm-table__head,
+.admin-table--users .crm-table__row {
+  grid-template-columns: minmax(220px, 1.6fr) 110px 150px minmax(190px, 1.3fr) 96px 130px;
+}
+.admin-table--users .crm-table__row {
+  min-height: 56px;
+}
+.admin-user {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.admin-user > :first-child {
+  grid-row: span 2;
+}
+.admin-user .crm-name {
+  justify-self: start;
+}
+.admin-table--artworks .crm-table__head,
+.admin-table--artworks .crm-table__row {
+  grid-template-columns: minmax(220px, 2fr) minmax(140px, 1fr) 100px minmax(140px, 1.2fr) 80px;
+}
+.admin-table--artworks .crm-table__row {
+  min-height: 56px;
+}
+.admin-art {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.admin-art img,
+.admin-art > span:first-child:empty {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--c-surface);
+}
+
+/* Thẻ xác minh / báo cáo */
+.admin-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-verify,
+.admin-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e3e3e3;
+  border-radius: 16px;
+  background: #fdfdfd;
+}
+.admin-verify__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-verify__who {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.admin-verify__who a {
+  color: inherit;
+}
+.admin-verify__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.admin-verify__bio {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.admin-report {
+  flex-direction: row;
+  align-items: flex-start;
+}
+.admin-report__thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  overflow: hidden;
+}
+.admin-report__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.admin-report__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-report__meta,
+.admin-report__reasons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-report__title {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.admin-report__title a {
+  color: inherit;
+}
+.admin-report__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Hồ sơ người dùng */
+.admin-profile__main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.admin-profile__who {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.admin-profile__name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.admin-profile__badges,
+.admin-profile__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ev-btn--danger {
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+.ev-btn--danger:hover:not(:disabled) {
+  background: var(--c-danger-bg);
+}
+.ev-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.admin-history li {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 12px;
+}
+.admin-history__when {
+  font-size: 12px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.admin-history__note {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-text);
+  font-style: italic;
+}
+
+.admin-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.admin-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e3e3e3;
+  border-radius: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.admin-radio:has(input:checked) {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+.admin-radio input {
+  margin-top: 3px;
+  accent-color: var(--c-primary);
+}
+.admin-radio > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.verify-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ev-moderation {
+  margin: 0 16px;
+}
+
+@media (max-width: 720px) {
+  .admin-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-report {
+    flex-direction: column;
+  }
+  .admin-history li {
+    grid-template-columns: 1fr;
+  }
+  .admin-reasons li {
+    grid-template-columns: 120px 1fr 28px;
+  }
+}
+
+/* Tab lọc giữ một hàng, nhường chỗ cho ô chọn / ô tìm bên phải */
+.admin-page .crm-toolbar .crm-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}

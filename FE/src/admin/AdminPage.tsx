@@ -14,9 +14,19 @@ import type {
 import { Dialog } from '../components/Dialog';
 import { ApiError } from '../lib/api';
 import { AppLayout } from '../studio/StudioLayout';
+import { PageHead, Tabs } from '../crm/ui';
+import { ModerationTab } from './ModerationTab';
+import { OverviewTab } from './OverviewTab';
+import { UsersTab } from './UsersTab';
+import { VerificationsTab } from './VerificationsTab';
 
-type Tab = 'refunds' | 'payouts' | 'promotions';
+type Tab =
+  'overview' | 'users' | 'verifications' | 'moderation' | 'refunds' | 'payouts' | 'promotions';
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'overview', label: 'Tổng quan' },
+  { id: 'users', label: 'Người dùng' },
+  { id: 'verifications', label: 'Xác minh nghệ sĩ' },
+  { id: 'moderation', label: 'Kiểm duyệt' },
   { id: 'refunds', label: 'Hoàn tiền' },
   { id: 'payouts', label: 'Chi trả nghệ sĩ' },
   { id: 'promotions', label: 'Mã giảm giá sàn' },
@@ -38,36 +48,33 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   );
 }
 
-/** Quản trị commerce: duyệt hoàn tiền, chuyển tiền cho nghệ sĩ, mã giảm giá của sàn. */
+/**
+ * Trang quản trị: tổng quan số liệu, người dùng, xác minh nghệ sĩ, kiểm duyệt nội dung,
+ * hoàn tiền, chi trả cho nghệ sĩ, mã giảm giá của sàn. Mục đang mở lưu ở ?tab=.
+ */
 export function AdminPage() {
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'refunds') as Tab;
+  const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'overview') as Tab;
+  const go = (t: string) => setParams({ tab: t }, { replace: false });
   return (
-    <div className="commerce-page">
-      <header className="page-head">
-        <div>
-          <h1 className="page-head__title">Quản trị</h1>
-          <p className="page-head__desc">
-            Cổng thanh toán không tự hoàn / chi tiền: chuyển khoản trong app ngân hàng rồi ghi nhận
-            mã giao dịch tại đây.
-          </p>
-        </div>
-      </header>
-      <div className="tabs" role="tablist" aria-label="Mục quản trị">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setParams({ tab: t.id }, { replace: true })}
-          >
-            {t.label}
-          </button>
-        ))}
+    <div className="crm-page admin-page">
+      <PageHead title="Quản trị" />
+      <div className="admin-nav">
+        <Tabs<Tab> label="Mục quản trị" value={tab} tabs={TABS} onChange={go} />
       </div>
-      {tab === 'refunds' && <RefundsAdmin />}
+      {tab === 'overview' && <OverviewTab go={go} />}
+      {tab === 'users' && <UsersTab />}
+      {tab === 'verifications' && <VerificationsTab />}
+      {tab === 'moderation' && <ModerationTab />}
+      {tab === 'refunds' && (
+        <>
+          <p className="ev-hint">
+            Cổng thanh toán không tự hoàn tiền: chuyển khoản trong app ngân hàng rồi ghi nhận mã
+            giao dịch tại đây.
+          </p>
+          <RefundsAdmin />
+        </>
+      )}
       {tab === 'payouts' && <PayoutsAdmin />}
       {tab === 'promotions' && <PromotionsPage platform />}
     </div>

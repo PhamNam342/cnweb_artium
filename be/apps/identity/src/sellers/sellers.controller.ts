@@ -95,7 +95,7 @@ export class SellersController {
     @Body() dto: SetVerificationDto,
   ): Promise<SellerProfileResponse> {
     return toSellerResponse(
-      await this.sellers.setVerification(id, dto.status),
+      await this.sellers.setVerification(id, dto.status, dto.note),
       false,
     );
   }

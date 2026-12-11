@@ -19,6 +19,10 @@ import {
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
+import type {
+  AdminArtworksQueryDto,
+  ModerateArtworkDto,
+} from '../admin/admin-artworks.dto';
 import { ArtworkFolder } from '../folders/artwork-folder.entity';
 import { SellerSummary } from '../sellers/seller-summary.entity';
 import { ArtworkTag } from '../tags/entities/artwork-tag.entity';
@@ -29,6 +33,7 @@ import {
   PUBLIC_STATUSES,
   publishProblems,
   syncSoldOut,
+  VISIBLE_SQL,
 } from './artwork-rules';
 import {
   ArtworkSort,
@@ -54,6 +59,26 @@ import { Artwork } from './entities/artwork.entity';
 import { ArtworkStatus, ListingType } from './entities/artwork.enums';
 
 type ArchiveReason = NonNullable<ArtworkSnapshotPayload['reason']>;
+
+export type AdminArtworkView = ArtworkResponse & {
+  moderation: {
+    hiddenAt: Date;
+    reason: string | null;
+    moderatedBy: string | null;
+  } | null;
+  /** false = tài khoản nghệ sĩ đang bị khóa. */
+  sellerActive: boolean;
+};
+
+export interface ArtworkAdminStats {
+  total: number;
+  public: number;
+  drafts: number;
+  hidden: number;
+  soldOut: number;
+  newInPeriod: number;
+  daily: { date: string; published: number }[];
+}
 
 /** Các field đơn giản copy thẳng từ DTO sang entity. */
 const SCALAR_FIELDS = [
@@ -198,6 +223,7 @@ export class ArtworksService {
     }
     await this.dataSource.transaction(async (m) => {
       const a = await this.lockOwned(m, user, id);
+      this.assertNotModerated(a);
       if (isPublic(a.status)) return;
       const images = await m.count(ArtworkImage, { where: { artworkId: id } });
       this.assertPublishable(a, images);
@@ -359,7 +385,7 @@ export class ArtworksService {
   async getPublic(id: string, viewer?: AuthUser): Promise<ArtworkResponse> {
     const a = await this.artworks.findOne({ where: { id } });
     const isOwner = !!viewer && a?.sellerId === viewer.id;
-    if (!a || (!isPublic(a.status) && !isOwner)) {
+    if (!a || (!isOwner && !(await this.isVisible(a)))) {
       throw new NotFoundException('Không tìm thấy tác phẩm');
     }
     const [res] = await this.hydrate([a], isOwner);
@@ -378,7 +404,8 @@ export class ArtworksService {
        JOIN seller_summaries s ON s.seller_id = a.seller_id
        WHERE s.slug = $1
          AND a.status = ANY($2)
-         AND a.deleted_at IS NULL`,
+         AND a.deleted_at IS NULL
+         AND ${VISIBLE_SQL('a')}`,
       [sellerSlug, PUBLIC_STATUSES],
     );
     return (
@@ -389,7 +416,8 @@ export class ArtworksService {
   async listPublic(q: PublicArtworkQueryDto): Promise<Page<ArtworkResponse>> {
     const qb = this.artworks
       .createQueryBuilder('a')
-      .where('a.status IN (:...pub)', { pub: PUBLIC_STATUSES });
+      .where('a.status IN (:...pub)', { pub: PUBLIC_STATUSES })
+      .andWhere(VISIBLE_SQL('a'));
     if (q.sellerId) qb.andWhere('a.seller_id = :sid', { sid: q.sellerId });
     if (q.sellerSlug) {
       qb.andWhere(
@@ -489,6 +517,171 @@ export class ArtworksService {
     const errors = publishProblems(a, imageCount);
     if (errors.length) {
       throw new UnprocessableEntityException({ message: errors[0], errors });
+    }
+  }
+
+  /* ------------------------------------------------------------ quản trị */
+
+  /** Danh sách cho trang kiểm duyệt: mọi tác phẩm chưa xóa (kể cả nháp), mới cập nhật trước. */
+  async adminList(q: AdminArtworksQueryDto): Promise<Page<AdminArtworkView>> {
+    const qb = this.artworks
+      .createQueryBuilder('a')
+      .orderBy('a.updatedAt', 'DESC')
+      .addOrderBy('a.id', 'ASC')
+      .skip((q.page - 1) * q.pageSize)
+      .take(q.pageSize);
+    if (q.status) qb.andWhere('a.status = :st', { st: q.status });
+    if (q.sellerId) qb.andWhere('a.seller_id = :sid', { sid: q.sellerId });
+    if (q.moderation === 'hidden')
+      qb.andWhere('a.moderation_hidden_at IS NOT NULL');
+    if (q.moderation === 'visible')
+      qb.andWhere('a.moderation_hidden_at IS NULL');
+    if (q.q) {
+      qb.andWhere(
+        `(a.title ILIKE :q OR a.creator_name ILIKE :q OR EXISTS (
+           SELECT 1 FROM seller_summaries s WHERE s.seller_id = a.seller_id
+              AND (s.display_name ILIKE :q OR s.slug ILIKE :q)))`,
+        { q: `%${q.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` },
+      );
+    }
+    const [rows, total] = await qb.getManyAndCount();
+    return toPage(await this.adminViews(rows), total, q);
+  }
+
+  async adminGet(id: string): Promise<AdminArtworkView> {
+    const a = await this.artworks.findOne({ where: { id } });
+    if (!a) throw new NotFoundException('Không tìm thấy tác phẩm');
+    const [v] = await this.adminViews([a]);
+    return v;
+  }
+
+  /**
+   * Ẩn / hiện lại tác phẩm. Ẩn: service khác nhận catalog.artwork.archived (reason=moderated)
+   * => gỡ khỏi feed, không mua được. Hiện lại: catalog.artwork.updated với status thật.
+   */
+  async moderate(
+    admin: AuthUser,
+    id: string,
+    dto: ModerateArtworkDto,
+  ): Promise<AdminArtworkView> {
+    if (dto.hidden && !dto.reason) {
+      throw new BadRequestException('Nhập lý do ẩn tác phẩm');
+    }
+    await this.dataSource.transaction(async (m) => {
+      const a = await m.findOne(Artwork, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!a) throw new NotFoundException('Không tìm thấy tác phẩm');
+      if (dto.hidden) {
+        a.moderationHiddenAt ??= new Date();
+        a.moderationReason = dto.reason ?? null;
+        a.moderatedBy = admin.id;
+        await m.save(a);
+        if (isPublic(a.status)) {
+          await this.emit(m, a, CatalogEvents.ArtworkArchived, 'moderated');
+        }
+      } else if (a.moderationHiddenAt) {
+        a.moderationHiddenAt = null;
+        a.moderationReason = null;
+        a.moderatedBy = admin.id;
+        await m.save(a);
+        if (isPublic(a.status)) {
+          await this.emit(m, a, CatalogEvents.ArtworkUpdated);
+        }
+      }
+    });
+    return this.adminGet(id);
+  }
+
+  async adminStats(days = 30): Promise<ArtworkAdminStats> {
+    const [row] = await this.dataSource.query<
+      {
+        total: number;
+        public_count: number;
+        drafts: number;
+        hidden: number;
+        new_in_period: number;
+        sold_out: number;
+      }[]
+    >(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE status = ANY($2) AND moderation_hidden_at IS NULL)::int AS public_count,
+              count(*) FILTER (WHERE status = 'draft')::int AS drafts,
+              count(*) FILTER (WHERE moderation_hidden_at IS NOT NULL)::int AS hidden,
+              count(*) FILTER (WHERE published_at >= now() - make_interval(days => $1))::int AS new_in_period,
+              count(*) FILTER (WHERE status = 'sold_out')::int AS sold_out
+         FROM artworks WHERE deleted_at IS NULL`,
+      [days, PUBLIC_STATUSES],
+    );
+    const daily = await this.dataSource.query<
+      { date: string; published: number }[]
+    >(
+      `SELECT to_char(d, 'YYYY-MM-DD') AS date,
+              (SELECT count(*)::int FROM artworks a
+                WHERE a.deleted_at IS NULL AND a.published_at IS NOT NULL
+                  AND (a.published_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = d) AS published
+         FROM generate_series(
+                (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - ($1::int - 1),
+                (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
+                interval '1 day') AS g(d)
+        ORDER BY d`,
+      [days],
+    );
+    return {
+      total: row.total,
+      public: row.public_count,
+      drafts: row.drafts,
+      hidden: row.hidden,
+      soldOut: row.sold_out,
+      newInPeriod: row.new_in_period,
+      daily,
+    };
+  }
+
+  private async adminViews(rows: Artwork[]): Promise<AdminArtworkView[]> {
+    const views = await this.hydrate(rows, false);
+    const inactive = new Set(
+      (
+        await this.dataSource.query<{ seller_id: string }[]>(
+          `SELECT seller_id FROM seller_summaries WHERE seller_id = ANY($1) AND NOT is_active`,
+          [rows.map((r) => r.sellerId)],
+        )
+      ).map((r) => r.seller_id),
+    );
+    return views.map((v, i) => {
+      const a = rows[i];
+      return {
+        ...v,
+        // Hỏi giá: admin vẫn thấy giá nội bộ
+        price: a.price,
+        moderation: a.moderationHiddenAt
+          ? {
+              hiddenAt: a.moderationHiddenAt,
+              reason: a.moderationReason,
+              moderatedBy: a.moderatedBy,
+            }
+          : null,
+        sellerActive: !inactive.has(a.sellerId),
+      };
+    });
+  }
+
+  /** Công khai = status công khai + không bị ẩn + nghệ sĩ không bị khóa. */
+  private async isVisible(a: Artwork): Promise<boolean> {
+    if (!isPublic(a.status) || a.moderationHiddenAt) return false;
+    const [row] = await this.dataSource.query<{ inactive: boolean }[]>(
+      `SELECT EXISTS (SELECT 1 FROM seller_summaries WHERE seller_id = $1 AND NOT is_active) AS inactive`,
+      [a.sellerId],
+    );
+    return !row?.inactive;
+  }
+
+  private assertNotModerated(a: Artwork): void {
+    if (a.moderationHiddenAt) {
+      throw new ForbiddenException(
+        `Tác phẩm đang bị quản trị viên ẩn${a.moderationReason ? `: ${a.moderationReason}` : ''}`,
+      );
     }
   }
 
@@ -741,6 +934,8 @@ export class ArtworksService {
     type: string,
     reason?: ArchiveReason,
   ): Promise<void> {
+    // Đang bị ẩn: service khác chỉ được biết là "không công khai" (tránh mở bán lại khi sửa).
+    if (a.moderationHiddenAt && type !== CatalogEvents.ArtworkArchived) return;
     const cover = await m.findOne(ArtworkImage, {
       where: { artworkId: a.id },
       order: { position: 'ASC' },
@@ -757,7 +952,7 @@ export class ArtworksService {
           ? this.cloudinary.imageUrl(cover.publicId, cover.version, 'medium')
           : null,
         listingType: a.listingType,
-        status: a.status,
+        status: a.moderationHiddenAt ? ArtworkStatus.Archived : a.status,
         price: a.listingType === ListingType.Inquire ? null : a.price,
         quantityAvailable: a.quantityAvailable,
         ...(reason ? { reason } : {}),

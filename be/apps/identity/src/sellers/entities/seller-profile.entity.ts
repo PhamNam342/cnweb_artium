@@ -104,6 +104,23 @@ export class SellerProfile {
   @Column({ name: 'verified_at', type: 'timestamptz', nullable: true })
   verifiedAt!: Date | null;
 
+  /** Lần gửi yêu cầu xác minh gần nhất — hàng chờ duyệt xếp theo cột này. */
+  @Column({
+    name: 'verification_requested_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  verificationRequestedAt!: Date | null;
+
+  /** Ghi chú của quản trị viên (lý do từ chối), người bán thấy được. */
+  @Column({
+    name: 'verification_note',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
+  verificationNote!: string | null;
+
   @Column({ name: 'is_featured', type: 'boolean', default: false })
   isFeatured!: boolean;
 

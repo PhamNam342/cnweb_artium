@@ -32,6 +32,9 @@ export class SellerProfileResponse {
   /** Chỉ có khi chủ hồ sơ xem. */
   taxCode?: string | null;
   businessAddress?: Record<string, string> | null;
+  /** Ghi chú của quản trị viên khi duyệt / từ chối xác minh (chỉ chủ hồ sơ thấy). */
+  verificationNote?: string | null;
+  verificationRequestedAt?: Date | null;
 }
 
 export function toSellerResponse(
@@ -66,7 +69,12 @@ export function toSellerResponse(
     websites,
     createdAt: p.createdAt,
     ...(isOwner
-      ? { taxCode: p.taxCode, businessAddress: p.businessAddress }
+      ? {
+          taxCode: p.taxCode,
+          businessAddress: p.businessAddress,
+          verificationNote: p.verificationNote,
+          verificationRequestedAt: p.verificationRequestedAt,
+        }
       : {}),
   };
 }

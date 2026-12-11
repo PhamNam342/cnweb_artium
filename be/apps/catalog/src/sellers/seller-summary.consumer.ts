@@ -47,13 +47,14 @@ export class SellerSummaryConsumer implements OnApplicationBootstrap {
       CONSUMER,
       async (m) => {
         await m.query(
-          `INSERT INTO seller_summaries (seller_id, slug, display_name, avatar_url, is_verified, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6)
+          `INSERT INTO seller_summaries (seller_id, slug, display_name, avatar_url, is_verified, is_active, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $7, $6)
          ON CONFLICT (seller_id) DO UPDATE SET
            slug = EXCLUDED.slug,
            display_name = EXCLUDED.display_name,
            avatar_url = EXCLUDED.avatar_url,
            is_verified = EXCLUDED.is_verified,
+           is_active = EXCLUDED.is_active,
            updated_at = EXCLUDED.updated_at
          WHERE seller_summaries.updated_at <= EXCLUDED.updated_at`,
           [
@@ -63,6 +64,7 @@ export class SellerSummaryConsumer implements OnApplicationBootstrap {
             p.avatarUrl,
             p.isVerified,
             envelope.occurredAt,
+            p.ownerActive ?? true,
           ],
         );
       },

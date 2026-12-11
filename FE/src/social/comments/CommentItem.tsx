@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Menu } from '../../components/Menu';
+import { ReportDialog } from '../ReportDialog';
 import { LikeButton } from '../reactions/LikeButton';
 import { UserChip } from '../UserChip';
 import { CommentComposer } from './CommentComposer';
@@ -26,7 +27,10 @@ export function CommentItem({
   onDelete,
 }: CommentItemProps) {
   const [editing, setEditing] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Người xem đã đăng nhập (trả lời được) và không phải tác giả => báo cáo được
+  const canReport = canReply && !c.canEdit;
 
   async function remove() {
     if (!window.confirm('Xóa bình luận này?')) return;
@@ -59,7 +63,7 @@ export function CommentItem({
     <div className={isReply ? 'comment comment--reply' : 'comment'}>
       <div className="comment__head">
         <UserChip user={c.author} size={isReply ? 28 : 36} meta={meta} />
-        {(c.canEdit || c.canDelete) && !editing && (
+        {(c.canEdit || c.canDelete || canReport) && !editing && (
           <Menu label="Thao tác với bình luận">
             {(close) => (
               <>
@@ -89,11 +93,27 @@ export function CommentItem({
                     Xóa
                   </button>
                 )}
+                {canReport && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu__item"
+                    onClick={() => {
+                      close();
+                      setReporting(true);
+                    }}
+                  >
+                    Báo cáo
+                  </button>
+                )}
               </>
             )}
           </Menu>
         )}
       </div>
+      {reporting && (
+        <ReportDialog targetType="comment" targetId={c.id} onClose={() => setReporting(false)} />
+      )}
 
       {editing ? (
         <CommentComposer

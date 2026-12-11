@@ -559,3 +559,30 @@ không thành khách của chính mình. Hoàn tiền chưa trừ vào tổng ch
   mở được.
 - Dùng chung cấu hình `SMTP_*` với identity; để trống `SMTP_HOST` thì chỉ ghi log. Số "đã mở" chỉ là ước lượng (nhiều
   ứng dụng mail chặn ảnh hoặc tự tải trước).
+
+## Quản trị (`/api/admin/*`, chỉ admin) + báo cáo vi phạm (`/api/reports`)
+
+Trang `/admin` trên web: **Tổng quan**, **Người dùng**, **Xác minh nghệ sĩ**, **Kiểm duyệt**, Hoàn tiền, Chi trả nghệ sĩ, Mã giảm giá sàn. Mỗi service tự giữ phần quản trị của mình (gateway định tuyến theo prefix):
+
+| Method | Path | Service | Mô tả |
+| --- | --- | --- | --- |
+| GET | `/api/admin/users?q&role&status&sort&page` | identity | Tìm theo tên / email / tên nghệ sĩ; lọc vai trò, bị khóa |
+| GET | `/api/admin/users/stats?days=7..90` | identity | Tổng theo vai trò, đăng ký mới theo ngày, chờ xác minh |
+| GET | `/api/admin/users/:id` | identity | Chi tiết + hồ sơ nghệ sĩ + lịch sử quản trị |
+| PATCH | `/api/admin/users/:id/status` `{status, reason}` | identity | Khóa (bắt buộc lý do) / mở khóa. Khóa: thu hồi mọi refresh token, chặn đăng nhập, phát `identity.user.updated` + `identity.seller_profile.upserted` (`ownerActive=false`) => catalog ẩn tác phẩm, social ẩn sự kiện. Không tự khóa mình, không khóa admin |
+| PATCH | `/api/admin/users/:id/role` `{role}` | identity | Đổi vai trò (seller cần có hồ sơ nghệ sĩ), buộc đăng nhập lại |
+| GET | `/api/admin/sellers/verifications?status&q` | identity | Hàng chờ xác minh (yêu cầu cũ nhất trước) |
+| PATCH | `/api/admin/sellers/:profileId/verification` `{status, note}` | identity | Duyệt / từ chối (bắt buộc lý do — nghệ sĩ thấy trong `GET /api/sellers/me` và gửi lại được) |
+| GET | `/api/admin/audit-logs?targetId` | identity | Nhật ký thao tác (`admin_audit_logs`) |
+| GET | `/api/admin/sales/stats?days` | commerce | GMV, đơn đã thanh toán, phí sàn, đã hoàn, theo ngày, nghệ sĩ bán chạy, việc cần xử lý (hoàn tiền, chi trả, đơn trễ gửi hàng) |
+| GET | `/api/admin/artworks?q&status&moderation&sellerId` · `GET .../stats` · `GET .../:id` | catalog | Danh sách tác phẩm (kể cả nháp) để kiểm duyệt |
+| PATCH | `/api/admin/artworks/:id/moderation` `{hidden, reason}` | catalog | Ẩn (bắt buộc lý do) / hiện lại. Ẩn => `catalog.artwork.archived` (`reason=moderated`), không mua được; người bán thấy lý do, không đăng lại được |
+| POST | `/api/reports` `{targetType, targetId, reason, note?}` | social | Người dùng báo cáo tác phẩm / sự kiện / bình luận / tài khoản (không báo cáo của mình; trùng thì trả lại báo cáo cũ; ≤ 20 / ngày) |
+| GET | `/api/admin/reports?status&targetType` · `GET .../stats` · `GET .../:type/:id` | social | Báo cáo gộp theo đối tượng (kèm xem trước nội dung, chủ nội dung) |
+| POST | `/api/admin/reports/resolve` `{targetType, targetId, resolution, note}` | social | `content_hidden` (sự kiện bị ẩn / bình luận bị gỡ tại đây; tác phẩm thì ẩn ở catalog trước) · `user_suspended` (khóa ở identity trước) · `no_action`. Báo cho người báo cáo + chủ nội dung |
+| PATCH | `/api/admin/content/events/:id` `{hidden, reason}` | social | Ẩn / hiện lại sự kiện |
+
+Ghi chú:
+- Access token của người bị khóa vẫn dùng được tới khi hết hạn (`JWT_ACCESS_TTL_SECONDS`, mặc định 15 phút); refresh bị chặn ngay.
+- Kỳ thống kê = `days` ngày gần nhất theo giờ Việt Nam, tính cả hôm nay.
+- Nghệ sĩ gửi yêu cầu xác minh ở trang **Hồ sơ** (`POST /api/sellers/me/verification-request`).

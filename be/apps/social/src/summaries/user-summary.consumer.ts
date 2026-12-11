@@ -75,16 +75,18 @@ export class UserSummaryConsumer implements OnApplicationBootstrap {
       return;
     }
     const p = e.payload as UserRegisteredPayload | UserUpdatedPayload;
+    const active = !('status' in p) || p.status !== 'suspended';
     await m.query(
-      `INSERT INTO user_summaries (user_id, full_name, avatar_url, email, seller_slug, updated_at)
-       VALUES ($1, $2, $3, lower($4), NULL, $5)
+      `INSERT INTO user_summaries (user_id, full_name, avatar_url, email, seller_slug, is_active, updated_at)
+       VALUES ($1, $2, $3, lower($4), NULL, $6, $5)
        ON CONFLICT (user_id) DO UPDATE SET
          full_name = EXCLUDED.full_name,
          avatar_url = EXCLUDED.avatar_url,
          email = EXCLUDED.email,
+         is_active = EXCLUDED.is_active,
          updated_at = EXCLUDED.updated_at
        WHERE user_summaries.updated_at <= EXCLUDED.updated_at`,
-      [p.userId, p.fullName, p.avatarUrl, p.email, e.occurredAt],
+      [p.userId, p.fullName, p.avatarUrl, p.email, e.occurredAt, active],
     );
   }
 }

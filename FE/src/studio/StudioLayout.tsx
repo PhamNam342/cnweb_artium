@@ -63,7 +63,7 @@ const GROUPS: NavItem[][] = [
   ],
   [
     { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false },
-    { to: '/admin', label: 'Quản trị', icon: 'shield', end: true, adminOnly: true },
+    { to: '/admin', label: 'Quản trị', icon: 'shield', end: false, adminOnly: true },
   ],
 ];
 

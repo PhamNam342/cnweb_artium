@@ -97,8 +97,10 @@ export const identityEvents = {
     },
   }),
 
+  /** ownerActive = false khi tài khoản chủ hồ sơ bị khóa (catalog / social ẩn nội dung). */
   sellerProfileUpserted: (
     profile: SellerProfile,
+    ownerActive = true,
   ): DomainEvent<SellerProfileUpsertedPayload> => ({
     aggregateType: 'SellerProfile',
     aggregateId: profile.id,
@@ -111,6 +113,7 @@ export const identityEvents = {
       avatarUrl: profile.avatarUrl,
       isVerified:
         profile.verificationStatus === SellerVerificationStatus.Verified,
+      ownerActive,
     },
   }),
 };

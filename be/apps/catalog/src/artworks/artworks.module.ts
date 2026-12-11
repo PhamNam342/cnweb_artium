@@ -4,6 +4,7 @@ import { ArtworkFolder } from '../folders/artwork-folder.entity';
 import { SellerSummary } from '../sellers/seller-summary.entity';
 import { ArtworkTag } from '../tags/entities/artwork-tag.entity';
 import { Tag } from '../tags/entities/tag.entity';
+import { AdminArtworksController } from '../admin/admin-artworks.controller';
 import { ArtworksController } from './artworks.controller';
 import { ArtworksService } from './artworks.service';
 import { ArtworkImage } from './entities/artwork-image.entity';
@@ -23,7 +24,7 @@ import { Artwork } from './entities/artwork.entity';
       SellerSummary,
     ]),
   ],
-  controllers: [ArtworksController],
+  controllers: [ArtworksController, AdminArtworksController],
   providers: [ArtworksService],
   exports: [ArtworksService],
 })

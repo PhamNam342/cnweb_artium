@@ -72,6 +72,8 @@ export interface SellerProfileUpsertedPayload {
   displayName: string;
   avatarUrl: string | null;
   isVerified: boolean;
+  /** false khi tài khoản chủ hồ sơ bị quản trị viên khóa (thiếu = true, event cũ). */
+  ownerActive?: boolean;
 }
 
 export const CatalogEvents = {
@@ -95,7 +97,8 @@ export interface ArtworkSnapshotPayload {
   status: string;
   price: number | null;
   quantityAvailable: number;
-  reason?: 'unpublished' | 'archived' | 'deleted';
+  /** moderated = quản trị viên ẩn vì vi phạm (status trong payload = archived). */
+  reason?: 'unpublished' | 'archived' | 'deleted' | 'moderated';
 }
 
 export const SocialEvents = {

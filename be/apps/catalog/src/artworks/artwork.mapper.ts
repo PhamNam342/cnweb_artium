@@ -78,6 +78,8 @@ export class ArtworkResponse {
   updatedAt!: Date;
   /** Chỉ chủ tác phẩm thấy */
   folderId?: string | null;
+  /** Chỉ chủ tác phẩm thấy: đang bị quản trị viên ẩn. */
+  moderation?: { hiddenAt: Date; reason: string | null } | null;
 }
 
 export class ArtworkMapper {
@@ -175,7 +177,14 @@ export class ArtworkMapper {
       commentCount: a.commentCount,
       createdAt: a.createdAt,
       updatedAt: a.updatedAt,
-      ...(opts.isOwner ? { folderId: a.folderId } : {}),
+      ...(opts.isOwner
+        ? {
+            folderId: a.folderId,
+            moderation: a.moderationHiddenAt
+              ? { hiddenAt: a.moderationHiddenAt, reason: a.moderationReason }
+              : null,
+          }
+        : {}),
     };
   }
 }

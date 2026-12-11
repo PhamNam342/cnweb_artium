@@ -7,6 +7,15 @@ export const PUBLIC_STATUSES = [ArtworkStatus.Published, ArtworkStatus.SoldOut];
 export const isPublic = (s: ArtworkStatus) => PUBLIC_STATUSES.includes(s);
 
 /**
+ * Điều kiện SQL "được hiện công khai" ngoài status: không bị quản trị viên ẩn
+ * và tài khoản nghệ sĩ không bị khóa. `a` là alias bảng artworks.
+ */
+export const VISIBLE_SQL = (a = 'a') =>
+  `${a}.moderation_hidden_at IS NULL AND NOT EXISTS (
+     SELECT 1 FROM seller_summaries ss_mod
+      WHERE ss_mod.seller_id = ${a}.seller_id AND NOT ss_mod.is_active)`;
+
+/**
  * Điều kiện để một tác phẩm được hiển thị công khai. Trả về danh sách lỗi (rỗng = hợp lệ).
  * Dùng cả khi publish lẫn khi sửa tác phẩm đang công khai.
  */

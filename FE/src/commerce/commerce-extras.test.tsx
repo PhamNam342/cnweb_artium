@@ -496,7 +496,7 @@ describe('Quản trị', () => {
       ],
     });
     m.completeRefund.mockResolvedValue({});
-    renderAt(<AdminPage />, '/admin', '/admin', 'admin');
+    renderAt(<AdminPage />, '/admin', '/admin?tab=refunds', 'admin');
     expect(await screen.findByText('Đơn ART-1')).toBeInTheDocument();
     expect(screen.getByText(/Vietcombank · 0123 · A/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Đã chuyển khoản hoàn' }));

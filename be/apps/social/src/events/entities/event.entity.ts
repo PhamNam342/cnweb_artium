@@ -123,6 +123,18 @@ export class Event {
   @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
   cancelledAt!: Date | null;
 
+  /** Quản trị viên ẩn vì vi phạm — chỉ người tổ chức còn thấy (kèm lý do). */
+  @Column({ name: 'moderation_hidden_at', type: 'timestamptz', nullable: true })
+  moderationHiddenAt!: Date | null;
+
+  @Column({
+    name: 'moderation_reason',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
+  moderationReason!: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 
