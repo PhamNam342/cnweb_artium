@@ -119,6 +119,18 @@ export const momentsApi = {
       signal,
       query: { status, page: String(page), pageSize: '24' },
     }),
+  /** Feed công khai: moment còn hạn của mọi người (all) hoặc người mình theo dõi (following). */
+  feed: (scope: 'all' | 'following', page = 1, signal?: AbortSignal) =>
+    api<Page<Moment>>('/moments/feed', {
+      signal,
+      query: { scope, page: String(page), pageSize: '24' },
+    }),
+  /** Moment còn hạn của một người (trang nghệ sĩ). */
+  listByUser: (userId: string, page = 1, signal?: AbortSignal) =>
+    api<Page<Moment>>(`/moments/user/${userId}`, {
+      signal,
+      query: { page: String(page), pageSize: '24' },
+    }),
 };
 
 export const notificationsApi = {

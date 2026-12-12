@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { publicApi } from '../artworks/artworks-api';
 import type { Tag } from '../artworks/types';
 import { useAuth } from '../auth/auth-context';
@@ -15,6 +15,7 @@ import {
 } from './filters';
 import { FilterPopover } from './FilterPopover';
 import { InspiredTab } from './InspiredTab';
+import { MomentsTab } from './MomentsTab';
 import { NearbyTab } from './NearbyTab';
 import { ProfilesFeed } from './ProfilesFeed';
 
@@ -208,18 +209,7 @@ export function DiscoverPage() {
           />
         )}
         {tab.id === 'inspired' && <InspiredTab tags={tags} />}
-        {tab.id === 'moments' && (
-          <ComingSoon
-            icon="moment"
-            title="Chưa có moment công khai"
-            text="Moments là video, ảnh ngắn nghệ sĩ chia sẻ về quá trình sáng tác. Feed moments của mọi người sẽ hiện ở đây."
-            action={
-              <Link to="/moments" className="btn btn--primary">
-                Moments của tôi
-              </Link>
-            }
-          />
-        )}
+        {tab.id === 'moments' && <MomentsTab signedIn={!!user} />}
         {tab.id === 'events' && (
           <ComingSoon
             icon="calendar"
@@ -238,7 +228,7 @@ function ComingSoon({
   text,
   action,
 }: {
-  icon: 'moment' | 'calendar';
+  icon: 'calendar';
   title: string;
   text: string;
   action?: React.ReactNode;

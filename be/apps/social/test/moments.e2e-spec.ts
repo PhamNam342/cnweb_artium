@@ -40,6 +40,7 @@ interface MomentBody {
   expiresAt: string;
   expired: boolean;
   viewCount: number;
+  likedByMe: boolean;
   canDelete: boolean;
 }
 interface TicketBody {
@@ -169,6 +170,8 @@ describe('Moments (e2e)', () => {
 
   afterAll(async () => {
     const users = [me.id, other.id];
+    await ds.query(`DELETE FROM follows WHERE follower_id = ANY($1)`, [users]);
+    await ds.query(`DELETE FROM reactions WHERE user_id = ANY($1)`, [users]);
     await ds.query(`DELETE FROM moments WHERE user_id = ANY($1)`, [users]);
     await ds.query(`DELETE FROM user_summaries WHERE user_id = ANY($1)`, [
       users,
@@ -464,6 +467,143 @@ describe('Moments (e2e)', () => {
         await http().get('/api/moments/me').set(auth(ME)).expect(200)
       ).body as { items: MomentBody[] };
       expect(list.items[0].artworks).toEqual([]);
+    });
+  });
+
+  describe('Feed công khai (issue 05)', () => {
+    afterAll(clearMine);
+
+    type FeedBody = { items: MomentBody[]; total: number };
+    const ids = (b: FeedBody) => b.items.map((x) => x.id);
+
+    it('khách xem được moment còn hạn; moment hết hạn / lưu trữ không hiện', async () => {
+      await clearMine();
+      const live = (
+        await post(ME, { media: await upload(ME, 'image') }).expect(201)
+      ).body as MomentBody;
+      const old = (
+        await post(ME, { media: await upload(ME, 'image') }).expect(201)
+      ).body as MomentBody;
+      const hidden = (
+        await post(ME, { media: await upload(ME, 'image') }).expect(201)
+      ).body as MomentBody;
+      await ds.query(
+        `UPDATE moments SET expires_at = now() - interval '1 minute' WHERE id = $1`,
+        [old.id],
+      );
+      await ds.query(`UPDATE moments SET is_archived = true WHERE id = $1`, [
+        hidden.id,
+      ]);
+
+      const feed = (
+        await http()
+          .get('/api/moments/feed')
+          .query({ pageSize: 50 })
+          .expect(200)
+      ).body as FeedBody;
+      expect(ids(feed)).toContain(live.id);
+      expect(ids(feed)).not.toContain(old.id);
+      expect(ids(feed)).not.toContain(hidden.id);
+      const mine = feed.items.find((x) => x.id === live.id)!;
+      expect(mine.author).toMatchObject({
+        id: me.id,
+        fullName: 'Nghệ sĩ Moment',
+      });
+      expect(mine.canDelete).toBe(false);
+      expect(mine.likedByMe).toBe(false);
+      expect(mine.viewCount).toBe(0);
+    });
+
+    it('scope=following: khách → 401; chỉ thấy người mình theo dõi', async () => {
+      await clearMine();
+      const b = (
+        await post(ME, { media: await upload(ME, 'image') }).expect(201)
+      ).body as MomentBody;
+      await http()
+        .get('/api/moments/feed')
+        .query({ scope: 'following' })
+        .expect(401);
+      await http()
+        .get('/api/moments/feed')
+        .query({ scope: 'friends' })
+        .expect(400);
+
+      const before = (
+        await http()
+          .get('/api/moments/feed')
+          .query({ scope: 'following' })
+          .set(auth(OTHER))
+          .expect(200)
+      ).body as FeedBody;
+      expect(ids(before)).not.toContain(b.id);
+
+      await ds.query(
+        `INSERT INTO follows (follower_id, followee_id) VALUES ($1, $2)`,
+        [other.id, me.id],
+      );
+      const after = (
+        await http()
+          .get('/api/moments/feed')
+          .query({ scope: 'following' })
+          .set(auth(OTHER))
+          .expect(200)
+      ).body as FeedBody;
+      expect(ids(after)).toEqual([b.id]);
+    });
+
+    it('moment theo người dùng: chỉ của người đó, có likedByMe; chủ thấy canDelete; tài khoản bị khóa thì ẩn', async () => {
+      await clearMine();
+      const b = (
+        await post(ME, { media: await upload(ME, 'image') }).expect(201)
+      ).body as MomentBody;
+      await post(OTHER, { media: await upload(OTHER, 'image') }).expect(201);
+      await ds.query(
+        `INSERT INTO reactions (user_id, target_type, target_id, target_owner_id)
+         VALUES ($1, 'moment', $2, $3)`,
+        [other.id, b.id, me.id],
+      );
+
+      const guest = (await http().get(`/api/moments/user/${me.id}`).expect(200))
+        .body as FeedBody;
+      expect(ids(guest)).toEqual([b.id]);
+      expect(guest.items[0].likedByMe).toBe(false);
+
+      const byOther = (
+        await http()
+          .get(`/api/moments/user/${me.id}`)
+          .set(auth(OTHER))
+          .expect(200)
+      ).body as FeedBody;
+      expect(byOther.items[0].likedByMe).toBe(true);
+      expect(byOther.items[0].canDelete).toBe(false);
+
+      const byOwner = (
+        await http().get(`/api/moments/user/${me.id}`).set(auth(ME)).expect(200)
+      ).body as FeedBody;
+      expect(byOwner.items[0].canDelete).toBe(true);
+
+      await ds.query(
+        `UPDATE user_summaries SET is_active = false WHERE user_id = $1`,
+        [me.id],
+      );
+      const locked = (
+        await http().get(`/api/moments/user/${me.id}`).expect(200)
+      ).body as FeedBody;
+      expect(locked.total).toBe(0);
+      const feed = (
+        await http()
+          .get('/api/moments/feed')
+          .query({ pageSize: 50 })
+          .expect(200)
+      ).body as FeedBody;
+      expect(ids(feed)).not.toContain(b.id);
+      await ds.query(
+        `UPDATE user_summaries SET is_active = true WHERE user_id = $1`,
+        [me.id],
+      );
+
+      await http().get('/api/moments/user/abc').expect(400);
+      await ds.query(`DELETE FROM moments WHERE user_id = $1`, [other.id]);
     });
   });
 });

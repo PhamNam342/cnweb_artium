@@ -1,6 +1,6 @@
 import type { AuthUser } from '@app/common';
 import type { Page } from '@app/common';
-import { CurrentUser } from '@app/common';
+import { CurrentUser, PageQueryDto, Public } from '@app/common';
 import {
   Body,
   Controller,
@@ -15,6 +15,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   CreateMomentDto,
+  MomentFeedQueryDto,
   MomentUploadTicketDto,
   MyMomentsQueryDto,
 } from './dto/moment.dto';
@@ -57,6 +58,27 @@ export class MomentsController {
     @Query() q: MyMomentsQueryDto,
   ): Promise<Page<MomentResponse>> {
     return this.moments.listMine(user, q);
+  }
+
+  /** Feed công khai: ?scope=all (mặc định, khách xem được) | following (cần đăng nhập). */
+  @Public()
+  @Get('feed')
+  feed(
+    @Query() q: MomentFeedQueryDto,
+    @CurrentUser() user?: AuthUser,
+  ): Promise<Page<MomentResponse>> {
+    return this.moments.feed(q, user);
+  }
+
+  /** Moment còn hạn của một người — hiện trên trang nghệ sĩ. */
+  @Public()
+  @Get('user/:userId')
+  listByUser(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query() q: PageQueryDto,
+    @CurrentUser() user?: AuthUser,
+  ): Promise<Page<MomentResponse>> {
+    return this.moments.listByUser(userId, q, user);
   }
 
   @Delete(':id')

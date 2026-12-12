@@ -15,7 +15,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 /**
  * Trang "Moments" của tôi: đăng moment, xem moment đang hiển thị / đã hết hạn, xóa.
- * Feed moment của người mình theo dõi và trình xem toàn màn hình: issue 05.
+ * Feed công khai: tab Moments ở trang Khám phá (MomentsTab) và trang nghệ sĩ (ArtistMoments).
  */
 export function MomentsPage() {
   const [tab, setTab] = useState<Tab>('active');
@@ -79,8 +79,8 @@ export function MomentsPage() {
         <div>
           <h1 className="page-head__title">Moments</h1>
           <p className="page-head__desc">
-            Chia sẻ khoảnh khắc sáng tác bằng một ảnh hoặc video ngắn. Moment hiển thị với người
-            theo dõi bạn trong 24 giờ.
+            Chia sẻ khoảnh khắc sáng tác bằng một ảnh hoặc video ngắn. Moment hiển thị công khai
+            trong 24 giờ ở trang Khám phá và trên trang nghệ sĩ của bạn (nếu có).
           </p>
         </div>
         <button type="button" className="btn btn--primary" onClick={() => setComposing(true)}>

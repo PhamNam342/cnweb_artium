@@ -81,3 +81,11 @@ export class MyMomentsQueryDto extends PageQueryDto {
   @IsIn(['active', 'expired'])
   status: 'active' | 'expired' = 'active';
 }
+
+/** Feed moment công khai: all = mọi người, following = người mình theo dõi (cần đăng nhập). */
+export class MomentFeedQueryDto extends PageQueryDto {
+  @ApiProperty({ enum: ['all', 'following'], required: false })
+  @IsOptional()
+  @IsIn(['all', 'following'])
+  scope: 'all' | 'following' = 'all';
+}

@@ -1,5 +1,5 @@
 import type { AuthUser } from '@app/common';
-import { Page, toPage } from '@app/common';
+import { Page, PageQueryDto, toPage } from '@app/common';
 import {
   CloudinaryService,
   MediaResourceInfo,
@@ -13,11 +13,17 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, In, MoreThan } from 'typeorm';
+import { DataSource, In, MoreThan, SelectQueryBuilder } from 'typeorm';
 import { ArtworkSummary } from '../summaries/artwork-summary.entity';
-import { CreateMomentDto, MyMomentsQueryDto } from './dto/moment.dto';
+import { SocialTargetType } from '../targets/social-target-type';
+import {
+  CreateMomentDto,
+  MomentFeedQueryDto,
+  MyMomentsQueryDto,
+} from './dto/moment.dto';
 import { MomentArtwork } from './entities/moment-artwork.entity';
 import { Moment, MomentMediaType } from './entities/moment.entity';
 import { MomentMapper, MomentResponse } from './moment.mapper';
@@ -236,5 +242,87 @@ export class MomentsService {
       user.id,
     );
     return toPage(items, total, q);
+  }
+
+  /**
+   * Feed công khai: moment còn hạn (chưa hết 24 giờ, chưa lưu trữ) của mọi người, mới nhất trước.
+   * scope=following: chỉ người viewer đang theo dõi (bắt buộc đăng nhập). Khách xem được scope=all.
+   */
+  async feed(
+    q: MomentFeedQueryDto,
+    viewer?: AuthUser,
+  ): Promise<Page<MomentResponse>> {
+    if (q.scope === 'following' && !viewer) {
+      throw new UnauthorizedException(
+        'Đăng nhập để xem moment của người bạn theo dõi',
+      );
+    }
+    const qb = this.dataSource
+      .getRepository(Moment)
+      .createQueryBuilder('x')
+      .where('x.expires_at > now() AND NOT x.is_archived');
+    if (q.scope === 'following' && viewer) {
+      qb.andWhere(
+        'x.user_id IN (SELECT f.followee_id FROM follows f WHERE f.follower_id = :vid)',
+        { vid: viewer.id },
+      );
+    }
+    return this.activePage(qb, q, viewer);
+  }
+
+  /** Moment còn hạn của một người (trang nghệ sĩ). Mới nhất trước. */
+  async listByUser(
+    userId: string,
+    q: PageQueryDto,
+    viewer?: AuthUser,
+  ): Promise<Page<MomentResponse>> {
+    const qb = this.dataSource
+      .getRepository(Moment)
+      .createQueryBuilder('x')
+      .where('x.user_id = :uid', { uid: userId })
+      .andWhere('x.expires_at > now() AND NOT x.is_archived');
+    return this.activePage(qb, q, viewer);
+  }
+
+  private async activePage(
+    qb: SelectQueryBuilder<Moment>,
+    q: PageQueryDto,
+    viewer?: AuthUser,
+  ): Promise<Page<MomentResponse>> {
+    const [rows, total] = await qb
+      // Tài khoản bị quản trị viên khóa: ẩn moment khỏi chỗ công khai (giống sự kiện).
+      .andWhere(
+        'NOT EXISTS (SELECT 1 FROM user_summaries us WHERE us.user_id = x.user_id AND NOT us.is_active)',
+      )
+      .orderBy('x.created_at', 'DESC')
+      .addOrderBy('x.id', 'DESC')
+      .skip((q.page - 1) * q.pageSize)
+      .take(q.pageSize)
+      .getManyAndCount();
+    const liked = await this.likedIds(
+      viewer?.id,
+      rows.map((r) => r.id),
+    );
+    const items = await this.mapper.toResponses(
+      this.dataSource.manager,
+      rows,
+      viewer?.id,
+      liked,
+    );
+    return toPage(items, total, q);
+  }
+
+  /** Moment nào viewer đã like (1 query cho cả trang). */
+  private async likedIds(
+    userId: string | undefined,
+    momentIds: string[],
+  ): Promise<Set<string>> {
+    if (!userId || momentIds.length === 0) return new Set();
+    const rows = await this.dataSource.query<{ target_id: string }[]>(
+      `SELECT target_id FROM reactions
+        WHERE user_id = $1 AND target_type = $2 AND target_id = ANY($3)`,
+      [userId, SocialTargetType.Moment, momentIds],
+    );
+    return new Set(rows.map((r) => r.target_id));
   }
 }
