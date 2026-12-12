@@ -10,7 +10,10 @@ export function configureServiceApp(
   title: string,
 ): void {
   const expressApp = app as NestExpressApplication;
-  expressApp.set('trust proxy', 1); // đứng sau gateway: lấy IP thật từ X-Forwarded-For
+  // Số proxy đứng trước service: dev chỉ có gateway (1); docker prod có nginx + gateway (2).
+  // Sai số này thì mọi người dùng chung một IP => giới hạn đăng nhập tính gộp cho cả trang.
+  const hops = Number(process.env.TRUST_PROXY_HOPS ?? 1);
+  expressApp.set('trust proxy', Number.isInteger(hops) && hops >= 0 ? hops : 1);
   expressApp.use(cookieParser());
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
