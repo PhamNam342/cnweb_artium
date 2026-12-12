@@ -30,6 +30,8 @@ x-db-env: &db-env
   NODE_ENV: production
   # Mỗi service tự chạy migration của database mình khi khởi động.
   DB_MIGRATIONS_RUN: "true"
+  # Đứng sau 2 proxy (nginx của frontend -> gateway): lấy IP người dùng từ X-Forwarded-For.
+  TRUST_PROXY_HOPS: "2"
   RABBITMQ_URL: amqp://${RABBITMQ_USER:-artium}:${RABBITMQ_PASSWORD:?Đặt RABBITMQ_PASSWORD trong production.env}@rabbitmq:5672
 
 
@@ -145,7 +147,8 @@ services:
     image: artium-frontend
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-8080}:80"
+      # Mặc định chỉ mở trên máy này (cloudflared / Caddy cùng máy). Cần mở ra mạng: FRONTEND_BIND=0.0.0.0
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-8080}:80"
     depends_on:
       gateway:
         condition: service_healthy

@@ -75,7 +75,7 @@ curl http://127.0.0.1:8080/api/health
 
 Mọi container phải ở trạng thái `healthy`; `/api/health` trả trạng thái từng service.
 
-Mở `http://<IP máy chủ>:8080` để thử nhanh. Khi thử bằng `http://` (chưa có HTTPS), đặt tạm `COOKIE_SECURE=false`
+Mở `http://<IP máy chủ>:8080` để thử nhanh (cần đặt `FRONTEND_BIND=0.0.0.0`; mặc định cổng 8080 chỉ mở cho chính máy đó). Khi thử bằng `http://` (chưa có HTTPS), đặt tạm `COOKIE_SECURE=false`
 và `WEB_ORIGIN=http://<IP>:8080`, nếu không trình duyệt sẽ không giữ phiên đăng nhập.
 
 ### Dữ liệu mẫu (tùy chọn, chỉ cho bản demo)
