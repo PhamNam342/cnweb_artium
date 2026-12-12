@@ -14,6 +14,7 @@ import { FollowStats } from '../social/follows/FollowStats';
 import type { FollowStats as FollowStatsData } from '../social/follows/types';
 import { SalesStatistics } from '../studio/SalesStatistics';
 import { summaryApi, type PublicSalesStats } from '../studio/summary-api';
+import { ArtistMoments } from './ArtistMoments';
 import { ArtworkFeed } from './ArtworkFeed';
 import { PROFILE_TYPE_LABEL, sellersApi, type SellerProfile } from './sellers-api';
 
@@ -27,7 +28,7 @@ const SOCIAL_LABEL = {
 /**
  * Trang hồ sơ công khai của nghệ sĩ / gallery (Figma "My Profile - Artists Home"): ảnh đại diện lớn,
  * tên + dấu xác minh, @slug, loại hồ sơ, địa điểm, giới thiệu; bên phải số liệu và nút; dưới là tab
- * Tác phẩm / Sự kiện / Giới thiệu.
+ * Tác phẩm / Moments / Sự kiện / Giới thiệu.
  */
 export function ArtistPage() {
   const { slug = '' } = useParams();
@@ -35,7 +36,8 @@ export function ArtistPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('tab');
-  const tab = tabParam === 'about' || tabParam === 'events' ? tabParam : 'artworks';
+  const tab =
+    tabParam === 'about' || tabParam === 'events' || tabParam === 'moments' ? tabParam : 'artworks';
   const [p, setP] = useState<SellerProfile | null>(null);
   const [stats, setStats] = useState<ArtworkStats | null>(null);
   const [followStats, setFollowStats] = useState<FollowStatsData | null>(null);
@@ -241,6 +243,7 @@ export function ArtistPage() {
         {(
           [
             ['artworks', 'Tác phẩm'],
+            ['moments', 'Moments'],
             ['events', 'Sự kiện'],
             ['about', 'Giới thiệu'],
           ] as const
@@ -273,6 +276,8 @@ export function ArtistPage() {
               </div>
             }
           />
+        ) : tab === 'moments' ? (
+          <ArtistMoments userId={p.userId} name={p.displayName} isOwner={isOwner} />
         ) : tab === 'events' ? (
           <ArtistEvents organizerId={p.userId} name={p.displayName} isOwner={isOwner} />
         ) : (
