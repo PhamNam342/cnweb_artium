@@ -77,6 +77,16 @@
   min-height: calc(100vh - 80px);
   background: var(--c-white);
 }
+.open-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 40px 64px;
+}
+@media (max-width: 900px) {
+  .open-main {
+    padding: 20px 16px 48px;
+  }
+}
 .site-main > div > .banner {
   margin: 16px 40px 0;
 }
@@ -341,6 +351,65 @@
   border-radius: 8px;
   box-shadow: var(--shadow-md);
   overflow: hidden;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+/* Hover: thẻ nổi lên, ảnh phóng nhẹ, phủ tối dần + nút "Xem chi tiết" */
+.x-card:not(.x-card--ghost):hover,
+.x-card:not(.x-card--ghost):focus-within {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 36px rgb(0 0 0 / 0.14);
+}
+.x-card__img::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.05) 40%, rgb(0 0 0 / 0.45));
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.x-card:hover .x-card__img::after,
+.x-card__img:focus-visible::after {
+  opacity: 1;
+}
+.x-card__view {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.92);
+  color: var(--c-dark);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, calc(-50% + 8px));
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+  pointer-events: none;
+}
+.x-card:hover .x-card__view,
+.x-card__img:focus-visible .x-card__view {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+.x-card:hover .x-card__title a {
+  color: var(--c-primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .x-card,
+  .x-card__img img,
+  .x-card__view {
+    transition: none;
+  }
+  .x-card:not(.x-card--ghost):hover {
+    transform: none;
+  }
 }
 .x-card--ghost {
   background: var(--c-surface);
@@ -359,8 +428,8 @@
   display: block;
   transition: transform 0.4s;
 }
-.x-card__img:hover img {
-  transform: scale(1.03);
+.x-card:hover .x-card__img img {
+  transform: scale(1.06);
 }
 .x-card__noimg {
   position: absolute;
@@ -372,6 +441,7 @@
 }
 .x-card__badges {
   position: absolute;
+  z-index: 2;
   left: 12px;
   right: 12px;
   bottom: 12px;
@@ -752,6 +822,15 @@
 .inspire__img--0 {
   grid-row: span 2;
 }
+.inspire__mosaic[data-count='1'] {
+  grid-template-columns: 1fr;
+}
+.inspire__mosaic[data-count='2'] {
+  grid-template-columns: 1fr 1fr;
+}
+.inspire__mosaic[data-count='2'] .inspire__img--1 {
+  grid-row: span 2;
+}
 .inspire__img img {
   width: 100%;
   height: 100%;
@@ -776,22 +855,11 @@
   color: var(--c-text-3);
 }
 
-/* ---------- Moments / Sự kiện (chưa có dữ liệu) ---------- */
-.explore__soon {
-  padding: 72px 16px 32px;
-}
-.explore__soon-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--c-surface);
-  display: grid;
-  place-items: center;
-}
-.explore__soon .empty__title {
-  color: var(--c-text);
-  font-size: 20px;
-  font-weight: 600;
+/* ---------- Tab Sự kiện ---------- */
+.explore-events {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 /* ---------- Trang nghệ sĩ (Figma "My Profile - Artists Home") ---------- */

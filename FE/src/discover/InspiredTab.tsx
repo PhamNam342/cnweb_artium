@@ -46,18 +46,19 @@ function Collection({ tag }: { tag: Tag }) {
   }, [tag.slug]);
 
   if (data && data.total === 0) return null;
+  // Đã tải: chỉ giữ ô có ảnh để không còn ô xám trống khi bộ sưu tập ít tác phẩm
+  const loaded = data?.items.flatMap((a) => (a.coverImage ? [a.coverImage.thumbUrl] : []));
+  const covers: (string | null)[] | null =
+    loaded && loaded.length > 0 ? loaded.slice(0, 3) : loaded ? [null] : null;
   const href = `/home?tab=artworks&${tag.category === 'other' ? 'medium' : tag.category}=${tag.slug}`;
   return (
     <Link to={href} className="inspire" aria-busy={!data || undefined}>
-      <span className="inspire__mosaic">
-        {[0, 1, 2].map((i) => {
-          const a = data?.items[i];
-          return (
-            <span key={i} className={`inspire__img inspire__img--${i}`}>
-              {a?.coverImage && <img src={a.coverImage.thumbUrl} alt="" loading="lazy" />}
-            </span>
-          );
-        })}
+      <span className="inspire__mosaic" data-count={covers ? covers.length : undefined}>
+        {(covers ?? [null, null, null]).map((url, i) => (
+          <span key={i} className={`inspire__img inspire__img--${i}`}>
+            {url && <img src={url} alt="" loading="lazy" />}
+          </span>
+        ))}
       </span>
       <span className="inspire__title">{tag.name}</span>
       <span className="inspire__desc">

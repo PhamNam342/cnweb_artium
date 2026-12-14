@@ -70,14 +70,19 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** class-validator gắn đường dẫn trường lồng nhau vào đầu câu ("shippingAddress.Số điện thoại…") — bỏ đi cho người dùng đọc. */
+function stripFieldPath(msg: string): string {
+  return msg.replace(/^(?:[A-Za-z_][\w]*(?:\.\d+)?\.)+(?=\S)/, '');
+}
+
 async function parseError(res: Response): Promise<ApiError> {
   let message = 'Đã có lỗi xảy ra, vui lòng thử lại.';
   let details: string[] = [];
   try {
     const data = (await res.json()) as { message?: string | string[]; errors?: unknown };
     if (Array.isArray(data.message)) {
-      details = data.message;
-      message = data.message[0] ?? message;
+      details = data.message.map(stripFieldPath);
+      message = details[0] ?? message;
     } else if (typeof data.message === 'string') {
       message = data.message;
     }

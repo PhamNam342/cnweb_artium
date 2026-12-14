@@ -252,256 +252,416 @@ button.menu__item--danger {
   justify-content: center;
 }
 
-/* ================= Chi tiết tác phẩm (Figma: ARTWORK Details) ================= */
-.artwork-page {
-  max-width: 1280px;
+/* ================= Chi tiết tác phẩm (Figma: ARTWORK Details) =================
+   Ảnh bên trái: khung xám cao hết màn, dính khi cuộn; thông tin bên phải. */
+.aw {
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  text-decoration: none;
-  font-size: var(--fs-14);
+.aw__notice {
+  margin: 16px 40px 0;
 }
-.artwork-page__grid {
+.aw__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 48px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   align-items: start;
 }
-.gallery {
+.aw-gallery {
   position: sticky;
-  top: 104px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  top: 80px;
+  height: calc(100vh - 80px);
+  min-height: 480px;
+  background: #f5f5f5;
+  outline: none;
 }
-.gallery__main {
+.aw-gallery:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--c-primary);
+}
+.aw-gallery__stage {
+  position: absolute;
+  inset: 56px 72px 64px;
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 708 / 730;
-  max-height: calc(100vh - 200px);
-  border-radius: 12px;
-  border: 1px solid var(--c-outline);
-  background: #f0f0f0;
-  padding: 32px;
-  overflow: hidden;
 }
-.gallery__main img {
+.aw-gallery__stage img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  box-shadow: 0 10px 30px rgba(16, 24, 40, 0.18);
+  box-shadow: 0 14px 40px rgb(16 24 40 / 0.2);
+  animation: aw-fade 0.3s ease;
 }
-.gallery__main > span {
+.aw-gallery__stage > span {
   color: var(--c-text-3);
   font-size: var(--fs-14);
 }
-.gallery__thumbs {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
+@keyframes aw-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
-.gallery__thumbs button {
-  width: 64px;
-  height: 64px;
-  padding: 0;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 2px solid transparent;
+.aw-gallery__back,
+.aw-gallery__nav {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--c-outline);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--c-dark);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgb(0 0 0 / 0.08));
   cursor: pointer;
-  background: var(--c-surface);
-  opacity: 0.7;
-  transition: opacity 0.15s;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
 }
-.gallery__thumbs button:hover,
-.gallery__thumbs button[aria-pressed='true'] {
-  opacity: 1;
+.aw-gallery__back:hover,
+.aw-gallery__nav:hover {
+  transform: scale(1.06);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
 }
-.gallery__thumbs button[aria-pressed='true'] {
-  border-color: var(--c-dark);
+.aw-gallery__back {
+  top: 16px;
+  left: 16px;
 }
-.gallery__thumbs img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.aw-gallery__nav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.aw-gallery__nav:hover {
+  transform: translateY(-50%) scale(1.06);
+}
+.aw-gallery__nav--prev {
+  left: 16px;
+}
+.aw-gallery__nav--next {
+  right: 16px;
+}
+.aw-gallery__dots {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+}
+.aw-gallery__dots button {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #c4c7cc;
+  cursor: pointer;
+  transition:
+    width 0.2s,
+    background 0.2s;
+}
+.aw-gallery__dots button[aria-current] {
+  width: 26px;
+  background: #5b6472;
 }
 
-.artwork-info {
+.aw-info {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding-top: 8px;
+  gap: 12px;
+  padding: 32px 40px 48px;
+  min-width: 0;
 }
-/* Nhãn trạng thái — như chip "TRENDING" của Figma */
-.artwork-info__status {
-  align-self: flex-start;
+.aw-info__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aw-badge {
   display: inline-flex;
   align-items: center;
-  height: 28px;
+  height: 26px;
   padding: 0 8px;
   border: 0.6px solid var(--c-outline);
-  border-radius: 8px;
-  background: rgba(25, 20, 20, 0.05);
-  color: rgba(25, 20, 20, 0.5);
+  border-radius: 6px;
+  background: rgb(25 20 20 / 0.05);
+  color: rgb(25 20 20 / 0.55);
   font-size: var(--fs-12);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
-.artwork-info__status[data-tone='ok'] {
-  background: #e6f9ef;
+.aw-badge[data-tone='ok'] {
   border-color: #b7ebcf;
+  background: #e6f9ef;
   color: var(--c-green-text);
 }
-.artwork-info__status[data-tone='info'] {
-  background: #fff7e6;
+.aw-badge[data-tone='info'] {
   border-color: #ffe2b0;
+  background: #fff7e6;
   color: #a15c00;
 }
-.artwork-info h1 {
-  font-size: clamp(28px, 2.6vw, 40px);
+.aw-info__title {
+  margin: 0;
+  color: #000;
+  font-size: clamp(30px, 2.8vw, 44px);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.015em;
-  color: #000;
   overflow-wrap: anywhere;
 }
-.artwork-info__creator {
+.aw-info__creator {
   color: var(--c-text-2);
   font-size: var(--fs-14);
 }
-.artist-chip {
+.aw-artist {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding-bottom: 8px;
 }
-.artist-chip div {
+.aw-artist__avatar {
+  flex: none;
+  border-radius: 50%;
+}
+.aw-artist__body {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  font-size: var(--fs-12);
-  color: var(--c-text-2);
+  gap: 4px;
   min-width: 0;
 }
-.artist-chip strong {
-  font-size: var(--fs-14);
-  color: var(--c-text);
-}
-.artist-chip--lg div {
-  gap: 4px;
-}
-.artist-chip--lg strong {
+.aw-artist__name {
+  display: inline-block;
+  color: var(--c-dark);
   font-size: var(--fs-24);
   font-weight: 500;
   line-height: 1.2;
-  color: var(--c-dark);
 }
-.artist-chip--lg .verified {
-  font-size: var(--fs-16);
-  color: var(--c-green, #00d973);
+.aw-artist__name:hover {
+  color: var(--c-primary);
 }
-.artist-chip--lg span:not(.verified) {
-  color: rgba(25, 20, 20, 0.5);
+.aw-artist__verified {
+  display: inline-flex;
+  margin-left: 6px;
+  color: #22c55e;
+  vertical-align: middle;
 }
-.artwork-info .artist-chip__row {
-  padding: 4px 0 8px;
-}
-
-/* Khối giá + nút — Figma đặt thẳng trên nền, không đóng khung */
-.buy-card {
+.aw-artist__stats {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--c-text-2);
+  font-size: 12px;
+}
+.aw-artist__stats li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.aw-artist__stats li + li {
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--c-border);
+}
+/* Giá bên trái, các cam kết dịch vụ bên phải (Figma) */
+.aw-buy {
+  display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 12px;
-  padding: 20px 0 24px;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-top: 16px;
   border-top: 1px solid var(--c-border);
 }
-.buy-card__price {
+.aw-buy__main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.aw-buy__price {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: var(--fs-24);
+  margin: 0;
+  color: var(--c-dark);
+  font-size: 28px;
   font-weight: 600;
   line-height: 1.2;
-  color: var(--c-dark);
 }
-.buy-card__price i {
+.aw-buy__price i {
+  flex: none;
   width: 16px;
   height: 16px;
   border-radius: 50%;
   background: var(--c-primary);
-  flex: none;
 }
-.buy-card__price[data-sold] {
+.aw-buy__price[data-sold] {
   color: var(--c-text-2);
 }
-.buy-card__price[data-sold] i,
-.buy-card[data-tone='muted'] .buy-card__price i {
+.aw-buy__price[data-sold] i,
+.aw-buy[data-tone='muted'] .aw-buy__price i {
   background: var(--c-text-3);
 }
-.buy-card[data-tone='info'] .buy-card__price i {
+.aw-buy[data-tone='info'] .aw-buy__price i {
   background: #f5a524;
 }
-.buy-card__stock {
-  margin-top: -4px;
-  font-size: var(--fs-12);
-  font-weight: 500;
-  font-style: italic;
+.aw-buy__stock {
+  margin: 0;
   color: #000;
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 500;
 }
-.buy-card .buy-box,
-.buy-card .buy-box__note {
-  align-self: stretch;
-  max-width: 440px;
+.aw-services {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--c-text-2);
+  font-size: 13px;
 }
-.buy-card .btn {
+.aw-services li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.aw-services svg {
+  flex: none;
+  color: #8aa4d6;
+}
+.aw-services strong {
+  color: var(--c-dark);
+  font-weight: 600;
+}
+.aw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+.aw-actions .btn {
+  gap: 8px;
   min-height: 48px;
-  padding: 0 20px;
+  padding: 0 22px;
   border-radius: 32px;
   font-size: var(--fs-16);
   font-weight: 500;
 }
-.buy-card .buy-box__qty .field__hint {
+.aw-actions .buy-box,
+.aw-actions .buy-box__note {
+  flex: 1 1 320px;
+  max-width: 460px;
+}
+.aw-actions .buy-box__qty .field__hint {
   display: none;
 }
-.artwork-inquiry {
-  gap: 8px;
-}
-.artwork-social {
+.aw-social {
   display: flex;
   gap: 8px;
-  padding-bottom: 8px;
 }
-.artwork-info__section {
+.aw-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px 0;
+  padding-top: 8px;
 }
-.artwork-info__label {
-  font-size: var(--fs-12);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  line-height: 1.4;
-  text-transform: uppercase;
-  color: rgba(25, 20, 20, 0.7);
-}
-.artwork-info__label--rule {
+.aw-section--rule {
   padding-top: 16px;
   border-top: 1px solid var(--c-border);
 }
-.artwork-info__desc {
+.aw-label {
+  margin: 0;
+  color: rgb(25 20 20 / 0.7);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.aw-desc {
+  margin: 0;
+  color: rgb(25 20 20 / 0.85);
   font-size: var(--fs-16);
   line-height: 1.55;
-  color: rgba(25, 20, 20, 0.85);
   white-space: pre-line;
+}
+.aw-desc[data-clamped] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.aw-desc__more {
+  align-self: flex-start;
+  font-size: var(--fs-14);
+}
+.aw-specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px;
+  margin: 0;
+}
+.aw-specs div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.aw-specs div[data-wide] {
+  grid-column: 1 / -1;
+}
+.aw-specs dt {
+  color: rgb(25 20 20 / 0.6);
+  font-size: var(--fs-12);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.aw-specs dd {
+  margin: 0;
+  color: var(--c-dark);
+  font-size: var(--fs-16);
+  overflow-wrap: anywhere;
+}
+.aw-info__report {
+  display: flex;
+  padding-top: 8px;
+}
+.aw__more {
+  padding: 32px 40px 48px;
+  border-top: 1px solid var(--c-border);
+}
+@media (max-width: 960px) {
+  .aw__grid {
+    grid-template-columns: 1fr;
+  }
+  .aw-gallery {
+    position: relative;
+    top: 0;
+    height: 62vh;
+    min-height: 340px;
+  }
+  .aw-gallery__stage {
+    inset: 56px 56px 48px;
+  }
+  .aw-info,
+  .aw__more {
+    padding: 24px 16px 32px;
+  }
+  .aw__notice {
+    margin: 12px 16px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aw-gallery__stage img {
+    animation: none;
+  }
 }
 .facts {
   margin: 0;
@@ -527,12 +687,6 @@ button.menu__item--danger {
   font-size: var(--fs-16);
   color: var(--c-dark);
   overflow-wrap: anywhere;
-}
-.artwork-info__tags {
-  padding-bottom: 8px;
-}
-.artwork-info__report {
-  display: flex;
 }
 .more-by {
   margin-top: 24px;
@@ -585,22 +739,6 @@ button.menu__item--danger {
 }
 
 @media (max-width: 900px) {
-  .artwork-page__grid {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-  .gallery {
-    position: static;
-  }
-  .gallery__main {
-    aspect-ratio: auto;
-    min-height: 280px;
-    max-height: 70vh;
-    padding: 16px;
-  }
-  .gallery__main img {
-    max-height: calc(70vh - 32px);
-  }
   .masonry {
     column-width: 160px;
     column-gap: 14px;
@@ -710,15 +848,19 @@ button.menu__item--danger {
 }
 
 @media (max-width: 600px) {
-  .artist-chip--lg strong {
-    font-size: var(--fs-18, 18px);
+  .aw-artist__name {
+    font-size: 18px;
   }
-  .artist-chip--lg .avatar {
-    width: 44px !important;
-    height: 44px !important;
+  .aw-artist__stats {
+    flex-direction: column;
   }
-  .buy-card__price {
-    font-size: var(--fs-20);
+  .aw-artist__stats li + li {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .aw-buy__price {
+    font-size: 22px;
   }
   .more-by__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

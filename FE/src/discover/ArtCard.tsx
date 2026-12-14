@@ -39,6 +39,9 @@ export function ArtCard({ a, reaction }: { a: PublicArtwork; reaction?: Reaction
         ) : (
           <span className="x-card__noimg">Chưa có ảnh</span>
         )}
+        <span className="x-card__view" aria-hidden="true">
+          Xem chi tiết
+        </span>
         <span className="x-card__badges">
           {trending ? <span className="x-card__trend">🔥 Nổi bật</span> : <span />}
           <span className="x-card__price" data-sold={sold || undefined}>

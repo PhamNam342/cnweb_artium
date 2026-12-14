@@ -156,9 +156,11 @@ function CreateButton({ onClick }: { onClick: () => void }) {
 /* ----------------------------- Khám phá sự kiện ----------------------------- */
 
 function DiscoverEvents() {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const when =
-    (['upcoming', 'past', 'mine'] as When[]).find((w) => w === params.get('when')) ?? 'upcoming';
+  // Khách không có mục "Tôi đã đăng ký"
+  const whens: When[] = user ? ['upcoming', 'past', 'mine'] : ['upcoming', 'past'];
+  const when = whens.find((w) => w === params.get('when')) ?? 'upcoming';
   const type = TYPES.find((t) => t === params.get('type'));
   const [text, setText] = useState(params.get('q') ?? '');
   const [q, setQ] = useState(text.trim());
@@ -194,7 +196,7 @@ function DiscoverEvents() {
                 set({ when: e.target.value === 'upcoming' ? undefined : e.target.value })
               }
             >
-              {(Object.keys(WHEN_LABEL) as When[]).map((w) => (
+              {whens.map((w) => (
                 <option key={w} value={w}>
                   {WHEN_LABEL[w]}
                 </option>

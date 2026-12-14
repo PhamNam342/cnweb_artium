@@ -91,6 +91,12 @@ export function EventFormModal({
     if (t === 'online') setMode('online');
   };
   const ready = !!title.trim() && !!type && !!startDate && !!startTime && progress === null;
+  const missing = [
+    !title.trim() && 'tên sự kiện',
+    !type && 'loại',
+    !startDate && 'ngày bắt đầu',
+    !startTime && 'giờ bắt đầu',
+  ].filter(Boolean);
 
   async function onFile(file: File) {
     setError(null);
@@ -466,6 +472,11 @@ export function EventFormModal({
           )}
         </div>
 
+        {missing.length > 0 && (
+          <p className="field__hint ev-modal__missing" role="status">
+            Còn thiếu: {missing.join(', ')}
+          </p>
+        )}
         <div className="ev-modal__foot">
           <button type="button" className="btn btn--outline ev-modal__btn" onClick={onClose}>
             Hủy

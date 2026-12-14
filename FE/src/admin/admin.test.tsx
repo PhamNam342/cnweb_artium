@@ -442,10 +442,25 @@ describe('Trang quản trị', () => {
 });
 
 describe('Báo cáo vi phạm (người dùng)', () => {
+  it('khách chưa đăng nhập: bấm báo cáo => sang trang đăng nhập', async () => {
+    renderAt(
+      <ReportButton targetType="artwork" targetId="w1" />,
+      '/artworks/w1',
+      '/artworks/w1',
+      null,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Báo cáo vi phạm' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/login');
+    expect(rp.create).not.toHaveBeenCalled();
+  });
+
   it('chọn lý do bắt buộc, gửi xong cảm ơn; gửi trùng báo đang xem xét', async () => {
     rp.create.mockResolvedValueOnce({ id: 'r1', status: 'open', duplicate: false });
     rp.create.mockResolvedValueOnce({ id: 'r1', status: 'open', duplicate: true });
-    render(<ReportButton targetType="artwork" targetId="w1" />);
+    renderAt(<ReportButton targetType="artwork" targetId="w1" />, '/artworks/w1', '/artworks/w1', {
+      ...admin,
+      role: 'collector',
+    });
     await userEvent.click(screen.getByRole('button', { name: 'Báo cáo vi phạm' }));
     const dialog = screen.getByRole('dialog', { name: 'Báo cáo tác phẩm' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Gửi báo cáo' }));

@@ -339,4 +339,65 @@ describe('Hồ sơ: đổi mật khẩu bằng mã + ảnh đại diện (e2e)',
       expect(destroyed.length).toBe(before + 1);
     });
   });
+
+  describe('Sửa thông tin cá nhân (PATCH /users/me)', () => {
+    interface MeBody {
+      fullName: string;
+      phone: string | null;
+      city: string | null;
+      interests: string[];
+    }
+
+    it('cập nhật họ tên, SĐT, thành phố, sở thích + ghi event user.updated', async () => {
+      const res = await http()
+        .patch('/api/users/me')
+        .set(auth())
+        .send({
+          fullName: '  Người Test Đã Sửa ',
+          phone: '0912 345 678',
+          city: ' Đà Nẵng ',
+          interests: ['son-dau', 'son-dau', 'nhiep-anh'],
+        })
+        .expect(200);
+      const me = res.body as MeBody;
+      expect(me.fullName).toBe('Người Test Đã Sửa');
+      expect(me.phone).toBe('0912345678');
+      expect(me.city).toBe('Đà Nẵng');
+      expect(me.interests).toEqual(['son-dau', 'nhiep-anh']);
+      const ev: { payload: { fullName: string } }[] = await ds.query(
+        `SELECT payload FROM outbox WHERE aggregate_id = $1 AND event_type = 'identity.user.updated'
+         ORDER BY created_at DESC LIMIT 1`,
+        [userId],
+      );
+      expect(ev[0].payload.fullName).toBe('Người Test Đã Sửa');
+    });
+
+    it('chuỗi rỗng => xóa SĐT và thành phố', async () => {
+      const res = await http()
+        .patch('/api/users/me')
+        .set(auth())
+        .send({ phone: '', city: '' })
+        .expect(200);
+      const me = res.body as MeBody;
+      expect(me.phone).toBeNull();
+      expect(me.city).toBeNull();
+      expect(me.fullName).toBe('Người Test Đã Sửa');
+    });
+
+    it('validate: SĐT sai, tên quá ngắn, sở thích sai định dạng', async () => {
+      const res = await http()
+        .patch('/api/users/me')
+        .set(auth())
+        .send({ phone: '12345', fullName: 'A', interests: ['Sơn Dầu'] })
+        .expect(400);
+      const msg = (res.body as { message: string[] }).message;
+      expect(msg).toEqual(
+        expect.arrayContaining([
+          'Số điện thoại không hợp lệ',
+          'Họ tên từ 2 đến 255 ký tự',
+          'Sở thích không hợp lệ',
+        ]),
+      );
+    });
+  });
 });

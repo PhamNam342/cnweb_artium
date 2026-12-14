@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/auth-context';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
@@ -227,7 +228,7 @@ export function EventMain({ event: e }: { event: EventDetail }) {
             )
           ) : (
             <span>
-              {[e.location.address, e.location.venue].filter(Boolean).join('. ')}
+              {[e.location.venue, e.location.address].filter(Boolean).join(' · ')}
               {e.location.address && (
                 <>
                   {' '}
@@ -352,6 +353,9 @@ function RegisterActions({
   event: EventDetail;
   onChange: (e: EventDetail) => void;
 }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [guests, setGuests] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -458,9 +462,19 @@ function RegisterActions({
             type="button"
             className="ev-btn ev-btn--primary ev-btn--grow"
             disabled={busy}
-            onClick={() => void run(() => eventsApi.register(e.id, guests))}
+            onClick={() =>
+              user
+                ? void run(() => eventsApi.register(e.id, guests))
+                : navigate('/login', { state: { from: location.pathname } })
+            }
           >
-            {busy ? 'Đang gửi…' : full ? 'Vào danh sách chờ' : 'Đăng ký tham dự'}
+            {busy
+              ? 'Đang gửi…'
+              : !user
+                ? 'Đăng nhập để đăng ký'
+                : full
+                  ? 'Vào danh sách chờ'
+                  : 'Đăng ký tham dự'}
           </button>
           <ShareButton id={e.id} iconOnly />
         </div>

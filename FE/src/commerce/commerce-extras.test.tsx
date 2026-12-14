@@ -247,9 +247,32 @@ describe('Mã giảm giá khi đặt hàng', () => {
     expect(screen.getByText('1.800.000 ₫')).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Địa chỉ (số nhà, đường)'), '1 Hàng Bạc');
+    const phone = screen.getByLabelText('Số điện thoại');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '0912 345 678');
+    const province = screen.getByLabelText('Tỉnh / Thành phố');
+    await userEvent.clear(province);
+    await userEvent.type(province, 'Hà Nội');
     await userEvent.click(screen.getByRole('button', { name: 'Đặt hàng và thanh toán' }));
     await waitFor(() => expect(m.create).toHaveBeenCalled());
     expect(m.create.mock.calls[0][0]).toMatchObject({ promotionCode: 'TET' });
+  });
+
+  it('thiếu / sai địa chỉ: báo lỗi ngay dưới từng ô, không gửi đơn', async () => {
+    renderAt(<CheckoutPage />, '/checkout', { pathname: '/checkout', state: buyNow });
+    const phone = screen.getByLabelText('Số điện thoại');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '12345');
+    await userEvent.click(screen.getByRole('button', { name: 'Đặt hàng và thanh toán' }));
+    expect(
+      await screen.findByText('Số điện thoại không hợp lệ (VD: 0912 345 678)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Nhập số nhà, tên đường (ít nhất 3 ký tự)')).toBeInTheDocument();
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    expect(m.create).not.toHaveBeenCalled();
+    // Sửa ô thì lỗi của ô đó biến mất
+    await userEvent.type(screen.getByLabelText('Địa chỉ (số nhà, đường)'), '1 Hàng Bạc');
+    expect(screen.queryByText('Nhập số nhà, tên đường (ít nhất 3 ký tự)')).not.toBeInTheDocument();
   });
 });
 

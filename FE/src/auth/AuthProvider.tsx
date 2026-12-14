@@ -16,12 +16,36 @@ function refreshRequest(): Promise<AuthResponse> {
   );
 }
 
+/**
+ * Ghi nhớ (theo trình duyệt) là lần gần nhất có phiên hay không. Khách đã từng thấy refresh thất bại
+ * thì không gọi /auth/refresh khi tải trang nữa => không còn lỗi 401 đỏ trong console với khách.
+ * Chưa có khóa (lần đầu, hoặc người đã đăng nhập từ trước bản này) thì vẫn thử refresh như cũ.
+ */
+const SESSION_HINT_KEY = 'artium.session';
+function readSessionHint(): string | null {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY);
+  } catch {
+    return null;
+  }
+}
+function writeSessionHint(on: boolean) {
+  try {
+    localStorage.setItem(SESSION_HINT_KEY, on ? '1' : '0');
+  } catch {
+    // trình duyệt chặn lưu trữ: bỏ qua
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>('loading');
+  // Lần trước đã là khách => vào thẳng trạng thái khách, không gọi /auth/refresh khi tải trang
+  const [skipRestore] = useState(() => readSessionHint() === '0');
+  const [status, setStatus] = useState<AuthStatus>(skipRestore ? 'guest' : 'loading');
   const [user, setUser] = useState<User | null>(null);
 
   const applySession = useCallback((res: { accessToken: string; user: User }) => {
     setAccessToken(res.accessToken);
+    writeSessionHint(true);
     setUser(res.user);
     setStatus('authenticated');
     return res.user;
@@ -29,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSession = useCallback(() => {
     setAccessToken(null);
+    writeSessionHint(false);
     setUser(null);
     setStatus('guest');
   }, []);
@@ -49,6 +74,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionExpiredHandler(clearSession);
     // Khôi phục phiên khi tải lại trang (cookie refresh token vẫn còn)
     let cancelled = false;
+    if (skipRestore) {
+      return () => {
+        setRefreshHandler(null);
+        setSessionExpiredHandler(null);
+      };
+    }
     refreshRequest()
       .then((res) => {
         if (!cancelled) applySession(res);
@@ -61,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRefreshHandler(null);
       setSessionExpiredHandler(null);
     };
-  }, [refresh, clearSession, applySession]);
+  }, [refresh, clearSession, applySession, skipRestore]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

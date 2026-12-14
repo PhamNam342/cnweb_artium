@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { publicApi } from '../artworks/artworks-api';
 import { useAuth } from '../auth/auth-context';
 import { INTEREST_OPTIONS } from '../lib/options';
+import { AccountInfoSection } from '../profile/AccountInfoSection';
 import { AvatarEditor } from '../profile/AvatarEditor';
 import { PasswordSection } from '../profile/PasswordSection';
 import { VerificationSection } from '../profile/VerificationSection';
@@ -14,7 +15,7 @@ const ROLE_LABEL = {
   admin: 'Quản trị viên',
 } as const;
 
-/** Hồ sơ tài khoản (chỉ xem; trang sửa hồ sơ sẽ làm ở bước sau). */
+/** Hồ sơ tài khoản: ảnh đại diện, thông tin (sửa được), mật khẩu, xác minh nghệ sĩ. */
 export function ProfilePage() {
   const { user } = useAuth();
   // Sở thích lưu theo slug tag: lấy tên hiển thị từ danh sách tag hệ thống
@@ -32,6 +33,7 @@ export function ProfilePage() {
   const rows: [string, string][] = [
     ['Email', `${user.email}${user.emailVerified ? '' : ' (chưa xác minh)'}`],
     ['Vai trò', ROLE_LABEL[user.role]],
+    ['Số điện thoại', user.phone ?? '—'],
     ['Thành phố', user.city ?? '—'],
     ['Sở thích', interests.length ? interests.join(', ') : '—'],
     [
@@ -56,17 +58,7 @@ export function ProfilePage() {
           <FollowStats userId={user.id} />
         </div>
       </section>
-      <section className="form-card" aria-label="Thông tin tài khoản">
-        <h2 className="form-card__title">Thông tin tài khoản</h2>
-        <dl className="facts">
-          {rows.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <AccountInfoSection rows={rows} />
       <PasswordSection />
       {user.role === 'seller' && <VerificationSection />}
       {user.role === 'seller' && (

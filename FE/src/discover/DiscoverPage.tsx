@@ -13,6 +13,7 @@ import {
   tabOf,
   type DiscoverTab,
 } from './filters';
+import { EventsTab } from './EventsTab';
 import { FilterPopover } from './FilterPopover';
 import { InspiredTab } from './InspiredTab';
 import { MomentsTab } from './MomentsTab';
@@ -210,39 +211,8 @@ export function DiscoverPage() {
         )}
         {tab.id === 'inspired' && <InspiredTab tags={tags} />}
         {tab.id === 'moments' && <MomentsTab signedIn={!!user} />}
-        {tab.id === 'events' && (
-          <ComingSoon
-            icon="calendar"
-            title="Sự kiện sắp ra mắt"
-            text="Triển lãm, buổi gặp nghệ sĩ và workshop sắp và đang diễn ra sẽ được liệt kê ở đây."
-          />
-        )}
+        {tab.id === 'events' && <EventsTab q={q} />}
       </div>
-    </div>
-  );
-}
-
-function ComingSoon({
-  icon,
-  title,
-  text,
-  action,
-}: {
-  icon: 'calendar';
-  title: string;
-  text: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="empty explore__soon">
-      <span className="explore__soon-icon">
-        <Icon name={icon} size={28} />
-      </span>
-      <p className="empty__title">{title}</p>
-      <p className="field__hint" style={{ maxWidth: 440 }}>
-        {text}
-      </p>
-      {action}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
 import { syncCommerceProjections } from './commerce-sync';
 import { syncCrmProjections } from './crm-sync';
+import { buildBulk, likeCount } from './seed-bulk';
 import { syncSocialProjections } from './social-sync';
 
 config({ path: join(__dirname, '..', '.env'), quiet: true });
@@ -359,6 +360,17 @@ const ARTWORKS: SeedArtwork[] = [
   },
 ];
 
+/**
+ * Bộ dữ liệu lớn sinh tự động (seed-bulk.ts): ~20 nghệ sĩ / gallery, ~12 nhà sưu tầm, ~110 tác phẩm,
+ * moment và sự kiện. Đặt SEED_BULK=0 để chỉ seed bộ nhỏ ở trên.
+ */
+const BULK = process.env.SEED_BULK === '0' ? null : buildBulk();
+if (BULK) {
+  USERS.push(...BULK.users);
+  SELLERS.push(...BULK.sellers);
+  ARTWORKS.push(...BULK.artworks);
+}
+
 const seedUuid = (prefix: string, i: number, j = 0) =>
   `00000000-0000-4000-${prefix}${String(j).padStart(3, '0')}-${String(i).padStart(12, '0')}`;
 
@@ -436,6 +448,17 @@ interface UploadedImage {
   bytes: number;
 }
 
+/** Kích thước ảnh mẫu: xen kẽ dọc, ngang, vuông. */
+const SEED_SIZES: [number, number][] = [
+  [1200, 1600],
+  [1600, 1200],
+  [1200, 1800],
+  [1400, 1400],
+  [1200, 1500],
+  [1600, 1000],
+  [1000, 1600],
+];
+
 /** Tải ảnh mẫu (picsum.photos) lên Cloudinary; Cloudinary tự kéo ảnh từ URL. */
 async function uploadImages(
   sellerId: string,
@@ -446,8 +469,10 @@ async function uploadImages(
   const out: UploadedImage[] = [];
   for (let j = 0; j < count; j++) {
     const publicId = `${folder}/seed-${artworkIdx}-${j}`;
+    // Mỗi tác phẩm một tỉ lệ (dọc / ngang / vuông) để lưới masonry trang Khám phá so le như Figma
+    const [w, h] = SEED_SIZES[(artworkIdx + j) % SEED_SIZES.length];
     const r = (await cloudinary.uploader.upload(
-      `https://picsum.photos/seed/artium-${artworkIdx}-${j}/1600/1200`,
+      `https://picsum.photos/seed/artium-${artworkIdx}-${j}/${w}/${h}`,
       {
         public_id: publicId,
         overwrite: true,
@@ -495,10 +520,18 @@ async function seedCatalog(
   // Tải ảnh trước khi mở transaction (gọi mạng lâu)
   const images = new Map<number, UploadedImage[]>();
   if (withImages) {
-    for (const [i, a] of ARTWORKS.entries()) {
-      process.stdout.write(`  ảnh ${i + 1}/${ARTWORKS.length}: ${a.title}\r`);
-      images.set(i, await uploadImages(a.seller, i + 1, a.images));
-    }
+    // Tải song song 6 tác phẩm một lúc cho nhanh (bộ lớn có hơn 100 tác phẩm)
+    let next = 0;
+    let done = 0;
+    const worker = async () => {
+      while (next < ARTWORKS.length) {
+        const i = next++;
+        const a = ARTWORKS[i];
+        images.set(i, await uploadImages(a.seller, i + 1, a.images));
+        process.stdout.write(`  ảnh ${++done}/${ARTWORKS.length} tác phẩm\r`);
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
     process.stdout.write('\n');
   }
 
@@ -662,7 +695,7 @@ async function seedMoments(
                       WHERE artwork_id = a.id ORDER BY position LIMIT 1) i ON true
       WHERE a.seller_id = ANY($1) AND a.status IN ('published', 'sold_out') AND a.deleted_at IS NULL
       ORDER BY a.created_at`,
-    [[U.lan, U.minh]],
+    [[U.lan, U.minh, ...(BULK?.artists ?? [])]],
   )) as { id: string; seller_id: string; public_id: string; version: number }[];
   if (!cloud || covers.length === 0) {
     console.log(
@@ -705,6 +738,19 @@ async function seedMoments(
       ago: 5 * H,
       attach: true,
     },
+    // Nghệ sĩ sinh thêm: 1–3 moment còn hạn, ảnh lấy từ tác phẩm của chính họ
+    ...[...(BULK?.momentCaptions ?? new Map<string, string[]>())].flatMap(
+      ([user, captions], ai) => {
+        const own = covers.filter((c) => c.seller_id === user);
+        return captions.map((caption, k) => ({
+          user,
+          cover: own[k % Math.max(own.length, 1)],
+          caption,
+          ago: (((ai * 5 + k * 7) % 22) + 0.5) * H,
+          attach: k === 0,
+        }));
+      },
+    ),
   ].filter((p) => p.cover);
 
   for (const [i, p] of plan.entries()) {
@@ -1129,14 +1175,26 @@ async function seedReactions(catalogDs: DataSource): Promise<void> {
       WHERE status IN ('published', 'sold_out') AND id::text LIKE '00000000-0000-4000-9000-%'
       ORDER BY id`,
   );
-  const fans = [U.collector, U.minh, U.gallery, U.newbie, U.lan];
+  const fans = [
+    U.collector,
+    U.minh,
+    U.gallery,
+    U.newbie,
+    U.lan,
+    ...(BULK ? [...BULK.collectors, ...BULK.artists] : []),
+  ];
   const socialDs = await new DataSource({ type: 'postgres', url }).initialize();
   try {
     let total = 0;
     for (const [i, w] of works.entries()) {
-      const likers = fans
-        .filter((u) => u !== w.seller_id)
-        .slice(0, (i * 3) % 5);
+      const others = fans.filter((u) => u !== w.seller_id);
+      // Bộ nhỏ giữ như cũ; có bộ lớn thì số tym trải rộng hơn (có tác phẩm "Nổi bật")
+      const likers = BULK
+        ? others.filter(
+            (_, k) =>
+              (k * 7 + i * 3) % others.length < likeCount(i, others.length),
+          )
+        : others.slice(0, (i * 3) % 5);
       await socialDs.query(
         `DELETE FROM reactions WHERE target_type = 'artwork' AND target_id = $1`,
         [w.id],
@@ -1181,8 +1239,21 @@ async function seedFollows(): Promise<void> {
       [U.collector, U.minh],
       [U.lan, U.minh],
       [U.minh, U.lan],
+      ...(BULK?.follows ?? []),
+      // Vài người theo dõi lại các nghệ sĩ gốc để số liệu trang nghệ sĩ có ý nghĩa
+      ...(BULK?.collectors
+        .slice(0, 8)
+        .map((c) => [c, U.lan] as [string, string]) ?? []),
+      ...(BULK?.collectors
+        .slice(3, 9)
+        .map((c) => [c, U.minh] as [string, string]) ?? []),
     ];
-    const ids = [U.collector, U.lan, U.minh];
+    const ids = [
+      U.collector,
+      U.lan,
+      U.minh,
+      ...(BULK ? [...BULK.collectors, ...BULK.artists] : []),
+    ];
     const q = socialDs.createQueryRunner();
     await q.startTransaction();
     try {
@@ -1330,6 +1401,223 @@ async function seedNotifications(): Promise<void> {
   }
 }
 
+interface SeedEvent {
+  organizer: string;
+  title: string;
+  type: string;
+  description: string;
+  starts: Date;
+  ends: Date;
+  location: {
+    mode: 'offline' | 'online';
+    venue?: string | null;
+    address?: string | null;
+    url?: string | null;
+  };
+  capacity: number | null;
+}
+
+/**
+ * Sự kiện mẫu (social): triển lãm, khai mạc, workshop, talk online đã kín chỗ (để demo danh sách chờ)
+ * và một sự kiện đã diễn ra. Ngày tính theo hôm chạy seed nên luôn là "sắp diễn ra".
+ * Id dạng 00000000-0000-4000-a800-… (đăng ký: a810) => chạy lại seed chỉ thay đúng các dòng mẫu.
+ */
+async function seedEvents(catalogDs: DataSource): Promise<void> {
+  const url = process.env.SOCIAL_DATABASE_URL;
+  if (!url) {
+    console.log('  ⚠ Bỏ qua: chưa có SOCIAL_DATABASE_URL trong be/.env');
+    return;
+  }
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+  const covers = cloud
+    ? ((await catalogDs.query(
+        `SELECT i.public_id, i.version
+           FROM artworks a
+           JOIN LATERAL (SELECT public_id, version FROM artwork_images
+                          WHERE artwork_id = a.id ORDER BY position LIMIT 1) i ON true
+          WHERE a.status IN ('published', 'sold_out') AND a.deleted_at IS NULL
+          ORDER BY a.created_at`,
+      )) as { public_id: string; version: number }[])
+    : [];
+  const cover = (i: number) => {
+    const c = covers[i % Math.max(covers.length, 1)];
+    return c
+      ? `https://res.cloudinary.com/${cloud}/image/upload/c_fill,w_1280,h_720/v${c.version}/${c.public_id}`
+      : null;
+  };
+  /** Ngày cách hôm nay `days` ngày, lúc `hour` giờ Việt Nam (UTC+7). */
+  const at = (days: number, hour: number) => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + days);
+    d.setUTCHours(hour - 7, 0, 0, 0);
+    return d;
+  };
+  const events: SeedEvent[] = [
+    {
+      organizer: U.lan,
+      title: 'Triển lãm “Phố cổ trong sơn mài”',
+      type: 'exhibition',
+      description:
+        'Mười hai tác phẩm sơn mài về phố cổ Hà Nội của họa sĩ Nguyễn Thị Lan. Vào cửa tự do, nghệ sĩ có mặt vào các buổi chiều cuối tuần.',
+      starts: at(3, 9),
+      ends: at(10, 18),
+      location: {
+        mode: 'offline',
+        venue: 'Hanoi Art Space',
+        address: '15 Hàng Bài, Hoàn Kiếm, Hà Nội',
+      },
+      capacity: null,
+    },
+    {
+      organizer: U.gallery,
+      title: 'Đêm khai mạc mùa triển lãm mới',
+      type: 'opening',
+      description:
+        'Gặp gỡ các nghệ sĩ, nhạc acoustic và tiệc nhẹ mở màn mùa triển lãm tại Hanoi Art Space.',
+      starts: at(5, 18),
+      ends: at(5, 21),
+      location: {
+        mode: 'offline',
+        venue: 'Hanoi Art Space',
+        address: '15 Hàng Bài, Hoàn Kiếm, Hà Nội',
+      },
+      capacity: 80,
+    },
+    {
+      organizer: U.minh,
+      title: 'Workshop vẽ màu nước cho người mới',
+      type: 'workshop',
+      description:
+        'Hai tiếng thực hành pha màu, vẽ phong cảnh đơn giản. Có sẵn giấy, màu và cọ.',
+      starts: at(7, 9),
+      ends: at(7, 11),
+      location: {
+        mode: 'offline',
+        venue: 'Xưởng Trần Đức Minh',
+        address: '42 Lê Lợi, Quận 1, TP. Hồ Chí Minh',
+      },
+      capacity: 12,
+    },
+    {
+      organizer: U.lan,
+      title: 'Talk online: Hành trình của một bức sơn mài',
+      type: 'online',
+      description:
+        'Trò chuyện về các lớp sơn, mài và thếp vàng. Sự kiện đã kín chỗ — đăng ký để vào danh sách chờ.',
+      starts: at(2, 20),
+      ends: at(2, 21),
+      location: { mode: 'online', url: 'https://meet.google.com/artium-demo' },
+      capacity: 2,
+    },
+    {
+      organizer: U.minh,
+      title: 'Phác thảo ngoài trời ở hồ Gươm',
+      type: 'workshop',
+      description: 'Buổi ký họa ngoài trời đã diễn ra.',
+      starts: at(-10, 7),
+      ends: at(-10, 10),
+      location: {
+        mode: 'offline',
+        venue: 'Bờ hồ Hoàn Kiếm',
+        address: 'Đinh Tiên Hoàng, Hoàn Kiếm, Hà Nội',
+      },
+      capacity: null,
+    },
+  ];
+  // [sự kiện, người đăng ký, số người đi cùng]
+  const regs: [number, string, number][] = [
+    [0, U.collector, 1],
+    [1, U.collector, 2],
+    [1, U.lan, 1],
+    [3, U.collector, 1],
+    [3, U.minh, 1],
+    [4, U.collector, 1],
+  ];
+  // Bộ lớn: sự kiện của các nghệ sĩ sinh thêm + nhà sưu tầm đăng ký (không vượt số chỗ)
+  if (BULK) {
+    const people = [U.collector, ...BULK.collectors];
+    for (const [k, e] of BULK.events.entries()) {
+      const idx = events.length;
+      const starts = at(e.day, e.hour);
+      events.push({
+        organizer: e.organizer,
+        title: e.title,
+        type: e.type,
+        description: e.description,
+        starts,
+        ends: new Date(starts.getTime() + e.hours * 3_600_000),
+        location: e.location,
+        capacity: e.capacity,
+      });
+      let seats = 0;
+      const want = (k * 5) % 9;
+      for (let p = 0; p < want; p++) {
+        const guests = p % 4 === 0 ? 2 : 1;
+        if (e.capacity !== null && seats + guests > e.capacity) break;
+        const user = people[(k + p * 3) % people.length];
+        if (
+          user === e.organizer ||
+          regs.some(([ei, u]) => ei === idx && u === user)
+        )
+          continue;
+        regs.push([idx, user, guests]);
+        seats += guests;
+      }
+    }
+  }
+  const socialDs = await new DataSource({ type: 'postgres', url }).initialize();
+  const q = socialDs.createQueryRunner();
+  await q.startTransaction();
+  try {
+    await q.query(
+      `DELETE FROM events WHERE id::text LIKE '00000000-0000-4000-a800-%'`,
+    );
+    for (const [i, e] of events.entries()) {
+      const seats = regs
+        .filter(([ei]) => ei === i)
+        .reduce((n, [, , g]) => n + g, 0);
+      await q.query(
+        `INSERT INTO events (id, organizer_id, title, description, type, status, visibility, starts_at, ends_at,
+                             timezone, location, cover_image_url, capacity, registered_count, published_at, created_at)
+         VALUES ($1, $2, $3, $4, $5, 'published', 'public', $6, $7, 'Asia/Ho_Chi_Minh', $8::jsonb, $9, $10, $11,
+                 now() - interval '14 days', now() - interval '14 days')`,
+        [
+          seedUuid('a', i + 1, 800),
+          e.organizer,
+          e.title,
+          e.description,
+          e.type,
+          e.starts,
+          e.ends,
+          JSON.stringify(e.location),
+          cover(i),
+          e.capacity,
+          seats,
+        ],
+      );
+    }
+    for (const [i, [ei, user, guests]] of regs.entries()) {
+      await q.query(
+        `INSERT INTO event_registrations (id, event_id, user_id, guest_count, source, status, created_at)
+         VALUES ($1, $2, $3, $4, 'online', 'registered', now() - interval '3 days')`,
+        [seedUuid('a', i + 1, 810), seedUuid('a', ei + 1, 800), user, guests],
+      );
+    }
+    await q.commitTransaction();
+    console.log(
+      `  ${events.length} sự kiện mẫu, ${regs.length} lượt đăng ký (talk online đã kín chỗ)`,
+    );
+  } catch (e) {
+    await q.rollbackTransaction();
+    console.log(
+      `  ⚠ Không tạo được sự kiện mẫu (đã chạy "npm run migrate" chưa?): ${e instanceof Error ? e.message : e}`,
+    );
+  } finally {
+    await q.release();
+    await socialDs.destroy();
+  }
+}
+
 async function main(): Promise<void> {
   const identityDs = await new DataSource({
     type: 'postgres',
@@ -1357,6 +1645,8 @@ async function main(): Promise<void> {
     await seedReactions(catalogDs);
     console.log('▶ social: thông báo mẫu');
     await seedNotifications();
+    console.log('▶ social: sự kiện mẫu');
+    await seedEvents(catalogDs);
     console.log('▶ commerce: đồng bộ tác phẩm + nghệ sĩ cho giỏ hàng');
     await syncCommerce(identityDs, catalogDs);
     console.log('▶ crm: đồng bộ danh bạ khách + dữ liệu mẫu');
@@ -1364,7 +1654,7 @@ async function main(): Promise<void> {
 
     console.log(`\n✔ Xong. Mật khẩu mọi tài khoản: ${SEED_PASSWORD}\n`);
     console.table(
-      USERS.map((u) => ({
+      USERS.slice(0, 6).map((u) => ({
         email: u.email,
         vai_tro: u.role,
         ghi_chu: u.onboarded
@@ -1372,6 +1662,13 @@ async function main(): Promise<void> {
           : 'chưa onboarding (hiện popup)',
       })),
     );
+    if (BULK) {
+      console.log(
+        `+ ${BULK.users.length} tài khoản sinh thêm (${BULK.artists.length} nghệ sĩ / gallery, ` +
+          `${BULK.collectors.length} nhà sưu tầm), cùng mật khẩu. VD: ${BULK.users[0].email}, ` +
+          `${BULK.users[BULK.artists.length].email}`,
+      );
+    }
     console.log(
       `Tác phẩm: ${ARTWORKS.length} (công khai ${r.published}, nháp ${r.drafts})`,
     );

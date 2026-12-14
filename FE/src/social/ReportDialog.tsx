@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/auth-context';
 import {
   REASON_LABEL,
   reportsApi,
@@ -136,9 +138,17 @@ export function ReportButton({
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Khách (xem qua link chia sẻ) => đăng nhập trước rồi quay lại
+  const onClick = () =>
+    user
+      ? setOpen(true)
+      : navigate('/login', { state: { from: location.pathname + location.search } });
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
+      <button type="button" className={className} onClick={onClick}>
         {label}
       </button>
       {open && (

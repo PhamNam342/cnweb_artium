@@ -991,10 +991,27 @@
     border-bottom: 1px solid var(--c-border);
     padding: 8px 16px;
     overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: 16px;
+    /* Mép phải mờ dần => người dùng biết còn mục, vuốt ngang để xem (không còn chữ bị cắt cụt) */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  .studio__nav::-webkit-scrollbar {
+    display: none;
+  }
+  .studio__nav::after {
+    content: '';
+    flex: 0 0 24px;
   }
   .studio__group {
     flex-direction: row;
     padding: 0 8px;
+  }
+  .studio__link {
+    flex: none;
+    white-space: nowrap;
+    padding-inline: 12px;
   }
   .studio__group + .studio__group {
     border-top: 0;

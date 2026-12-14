@@ -877,6 +877,11 @@
   gap: 16px;
   padding: 8px 48px 0;
 }
+.ev-modal__missing {
+  margin: 0;
+  padding: 4px 48px 0;
+  text-align: center;
+}
 .ev-modal__btn {
   min-width: 134px;
   min-height: 48px;

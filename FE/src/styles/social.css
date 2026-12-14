@@ -1050,10 +1050,8 @@ a.user-chip:hover .user-chip__name {
 .messages-feed {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-width: 860px;
+  gap: 2px;
   min-height: 100%;
-  margin: 0 auto;
 }
 .messages-load-older {
   align-self: center;
@@ -1065,68 +1063,112 @@ a.user-chip:hover .user-chip__name {
   font-size: 12px;
   cursor: pointer;
 }
+/* Mốc thời gian ở giữa, chữ nhạt (kiểu Messenger) */
 .messages-date {
   align-self: center;
-  margin: 8px 0;
-  padding: 5px 10px;
-  border-radius: var(--radius-pill);
-  background: #f0f1f3;
-  color: var(--c-text-2);
-  font-size: 11px;
+  margin: 18px 0 8px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  font-weight: 500;
 }
+/* Tin của người kia sát trái, tin của mình sát phải */
 .message-row {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  max-width: min(82%, 640px);
+  max-width: min(70%, 560px);
   align-self: flex-start;
+}
+.message-row--first {
+  margin-top: 6px;
 }
 .message-row--mine {
   align-self: flex-end;
   flex-direction: row-reverse;
 }
+.message-row__avatar-space {
+  flex: none;
+  width: 28px;
+}
 .message-row__body {
   display: flex;
   min-width: 0;
-  align-items: flex-end;
+  align-items: center;
   gap: 4px;
 }
 .message-row--mine .message-row__body {
   flex-direction: row-reverse;
 }
+/* Bong bóng: người kia xám, mình xanh chữ trắng; bo góc theo vị trí trong cụm tin liên tiếp */
 .message-bubble {
-  min-width: 64px;
+  min-width: 0;
   max-width: 100%;
-  padding: 9px 12px 6px;
-  border: 1px solid var(--c-border);
-  border-radius: 17px 17px 17px 5px;
-  background: white;
+  padding: 8px 12px;
+  border-radius: 4px 18px 18px 4px;
+  background: #f0f0f0;
+  color: var(--c-text);
   overflow-wrap: anywhere;
 }
+.message-row--first .message-bubble {
+  border-top-left-radius: 18px;
+}
+.message-row--last .message-bubble {
+  border-bottom-left-radius: 18px;
+}
 .message-bubble--mine {
-  border-color: #d6e5ff;
-  border-radius: 17px 17px 5px 17px;
-  background: #edf4ff;
+  border-radius: 18px 4px 4px 18px;
+  background: var(--c-primary);
+  color: #fff;
+}
+.message-row--mine.message-row--first .message-bubble {
+  border-top-right-radius: 18px;
+}
+.message-row--mine.message-row--last .message-bubble {
+  border-bottom-right-radius: 18px;
+}
+.message-bubble--media,
+.message-bubble--mine.message-bubble--media {
+  padding: 8px;
+  border: 1px solid var(--c-border);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--c-text);
+}
+.message-bubble--emoji,
+.message-bubble--mine.message-bubble--emoji {
+  padding: 0 2px;
+  background: transparent;
+}
+.message-bubble--emoji .message-bubble__text {
+  font-size: 34px;
+  line-height: 1.15;
 }
 .message-bubble__text {
   white-space: pre-wrap;
-  line-height: 1.45;
-  font-size: 14px;
+  line-height: 1.4;
+  font-size: 15px;
 }
 .message-bubble__deleted {
   color: var(--c-text-3);
   font-size: 13px;
 }
+.message-bubble--mine .message-bubble__deleted {
+  color: rgb(255 255 255 / 0.8);
+}
 .message-bubble__reply {
   display: grid;
   gap: 3px;
   max-width: 340px;
-  margin-bottom: 7px;
+  margin-bottom: 6px;
   padding: 6px 8px;
   border-left: 2px solid var(--c-primary);
   border-radius: 4px;
   background: rgba(15, 107, 255, 0.06);
   font-size: 11px;
+}
+.message-bubble--mine .message-bubble__reply {
+  border-left-color: #fff;
+  background: rgb(255 255 255 / 0.18);
 }
 .message-bubble__reply span {
   overflow: hidden;
@@ -1134,11 +1176,17 @@ a.user-chip:hover .user-chip__name {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.message-bubble--mine .message-bubble__reply span {
+  color: rgb(255 255 255 / 0.85);
+}
 .message-bubble__meta {
-  margin-top: 4px;
+  margin-top: 2px;
   color: var(--c-text-3);
   font-size: 10px;
   text-align: right;
+}
+.message-bubble--mine .message-bubble__meta {
+  color: rgb(255 255 255 / 0.75);
 }
 .message-artwork {
   display: grid;
@@ -1338,6 +1386,19 @@ a.user-chip:hover .user-chip__name {
   position: relative;
   flex: none;
   align-self: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+/* Nút ⋯ chỉ hiện khi rê chuột / đang mở (màn cảm ứng luôn hiện) */
+.message-row:hover .message-menu,
+.message-row:focus-within .message-menu,
+.message-menu[open] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .message-menu {
+    opacity: 1;
+  }
 }
 .message-menu summary {
   display: grid;
@@ -1394,6 +1455,7 @@ a.user-chip:hover .user-chip__name {
   cursor: pointer;
 }
 .message-edit {
+  align-self: flex-end;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -1418,6 +1480,7 @@ a.user-chip:hover .user-chip__name {
 }
 .messages-composer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   padding: 12px clamp(12px, 4vw, 48px) 14px;
   border-top: 1px solid var(--c-border);
@@ -1427,11 +1490,13 @@ a.user-chip:hover .user-chip__name {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  max-width: 860px;
   width: 100%;
-  margin: 0 auto;
+}
+.messages-composer__row > .btn {
+  flex: none;
 }
 .messages-composer textarea {
+  min-width: 0;
   min-height: 42px;
   max-height: 140px;
   flex: 1;
@@ -1547,7 +1612,7 @@ a.user-chip:hover .user-chip__name {
     height: 160px;
   }
   .message-row {
-    max-width: 94%;
+    max-width: 85%;
   }
   .message-menu summary {
     width: 24px;
@@ -1564,6 +1629,10 @@ a.user-chip:hover .user-chip__name {
   }
   .messages-composer__row {
     gap: 6px;
+  }
+  .messages-composer__row > .btn {
+    min-width: 0;
+    padding-inline: 14px;
   }
   .messages-composer__attachments {
     gap: 4px;

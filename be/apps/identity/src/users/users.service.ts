@@ -146,6 +146,9 @@ export class UsersService {
       if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
       if (dto.avatarUrl !== undefined) user.avatarUrl = dto.avatarUrl;
       if (dto.phone !== undefined) user.phone = dto.phone;
+      if (dto.city !== undefined) user.city = dto.city;
+      if (dto.interests !== undefined)
+        user.interests = [...new Set(dto.interests)];
       await repo.save(user);
       await this.outbox.enqueue(manager, identityEvents.userUpdated(user));
     });

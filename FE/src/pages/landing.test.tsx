@@ -63,8 +63,14 @@ describe('LandingPage', () => {
     renderLanding();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sáng tác nhiều hơn');
     const strip = screen.getByLabelText('Tác phẩm và số liệu Artium');
-    expect(await within(strip).findByText('120')).toBeInTheDocument();
-    expect(within(strip).getByText('4,5 tr ₫')).toBeInTheDocument();
+    // Dải chạy ngang có 2 bản nối đuôi: bản thứ 2 ẩn với trình đọc màn hình và không nhận focus
+    const copies = strip.querySelectorAll('.lp-marquee__set');
+    expect(copies).toHaveLength(2);
+    expect(copies[1]).toHaveAttribute('aria-hidden', 'true');
+    expect(copies[1]).toHaveAttribute('inert');
+    await within(strip).findAllByText('120');
+    within(copies[0] as HTMLElement).getByText('120');
+    expect(within(copies[0] as HTMLElement).getByText('4,5 tr ₫')).toBeInTheDocument();
     expect(within(strip).queryByText('Tác phẩm đã bán')).not.toBeInTheDocument();
     expect(within(strip).getAllByRole('link', { name: /Sen/ })[0]).toHaveAttribute(
       'href',

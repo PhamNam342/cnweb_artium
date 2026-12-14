@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { AppHeader } from '../components/AppHeader';
 import { SiteFooter } from '../components/SiteFooter';
@@ -63,7 +63,7 @@ const GROUPS: NavItem[][] = [
       end: false,
       sellerOnly: true,
     },
-    { to: '/studio/promotions', label: 'Khuyến mãi', icon: 'tag', end: true, sellerOnly: true },
+    { to: '/studio/promotions', label: 'Mã giảm giá', icon: 'tag', end: true, sellerOnly: true },
   ],
   [
     { to: '/orders', label: 'Đơn mua', icon: 'receipt', end: false, buyerOnly: true },
@@ -82,11 +82,20 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
         (!n.buyerOnly || user?.role === 'collector'),
     ),
   ).filter((g) => g.length > 0);
+  const navRef = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  // Màn hẹp: menu là dải cuộn ngang => cuộn mục đang chọn vào tầm nhìn
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('.studio__link.active');
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollTo({ left: active.offsetLeft - 16 });
+  }, [pathname]);
   return (
     <>
       <AppHeader />
       <div className="studio">
-        <nav className="studio__nav" aria-label="Điều hướng chính">
+        <nav ref={navRef} className="studio__nav" aria-label="Điều hướng chính">
           {groups.map((g, i) => (
             <div key={i} className="studio__group">
               {g.map((n) => (
@@ -114,6 +123,17 @@ export function SiteLayout({ children }: { children: ReactNode }) {
       <main className="site-main">{children}</main>
       <SiteFooter />
     </>
+  );
+}
+
+/** Trang mở cho khách: đã đăng nhập => khung có menu trái như cũ; khách => khung Khám phá (không menu trái). */
+export function OpenLayout({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  if (user) return <AppLayout>{children}</AppLayout>;
+  return (
+    <SiteLayout>
+      <div className="open-main">{children}</div>
+    </SiteLayout>
   );
 }
 

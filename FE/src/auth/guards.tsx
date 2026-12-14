@@ -22,10 +22,24 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Trang mở cho cả khách: chỉ chờ khôi phục phiên xong (tránh nháy giao diện khách rồi mới hiện người dùng). */
+export function WaitForAuth({ children }: { children: ReactNode }) {
+  const { status } = useAuth();
+  if (status === 'loading') return <FullPageSpinner />;
+  return <>{children}</>;
+}
+
 /** Trang chỉ dành cho khách (login/register); đã đăng nhập => /home. */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { status } = useAuth();
+  const location = useLocation();
   if (status === 'loading') return <FullPageSpinner />;
-  if (status === 'authenticated') return <Navigate to="/home" replace />;
+  if (status === 'authenticated') {
+    // Vừa đăng nhập xong: trạng thái đổi trước khi trang login kịp navigate => phải tự quay về trang cũ
+    const next = new URLSearchParams(location.search).get('next');
+    const from = (location.state as { from?: string } | null)?.from;
+    const target = [next, from].find((p) => p && p.startsWith('/') && !p.startsWith('//'));
+    return <Navigate to={target ?? '/home'} replace />;
+  }
   return <>{children}</>;
 }

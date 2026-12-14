@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { GuestOnly, RequireAuth } from './auth/guards';
+import { GuestOnly, RequireAuth, WaitForAuth } from './auth/guards';
 import { HomePage } from './pages/HomePage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -31,6 +31,7 @@ import { OrdersPage } from './commerce/OrdersPage';
 import { SellerOrdersPage } from './commerce/SellerOrdersPage';
 import {
   AppLayout,
+  OpenLayout,
   RequireBuyer,
   RequireSeller,
   SiteLayout,
@@ -57,6 +58,16 @@ const signedIn = (page: ReactNode) => (
   <RequireAuth>
     <AppLayout>{page}</AppLayout>
   </RequireAuth>
+);
+
+/**
+ * Trang ai cũng xem được (link chia sẻ tác phẩm / nghệ sĩ / sự kiện): khách thấy header rút gọn có nút
+ * đăng nhập; thao tác cần tài khoản (mua, tym, nhắn tin, đăng ký) sẽ đưa sang /login rồi quay lại.
+ */
+const openPage = (page: ReactNode, layout: 'app' | 'site' = 'app') => (
+  <WaitForAuth>
+    {layout === 'site' ? <SiteLayout>{page}</SiteLayout> : <OpenLayout>{page}</OpenLayout>}
+  </WaitForAuth>
 );
 
 const wideSignedIn = (page: ReactNode) => (
@@ -178,8 +189,8 @@ export default function App() {
       <Route path="/moments" element={signedIn(<MomentsPage />)} />
       <Route path="/messages" element={wideSignedIn(<MessagesPage />)} />
       <Route path="/messages/:id" element={wideSignedIn(<MessagesPage />)} />
-      <Route path="/events" element={signedIn(<EventsPage />)} />
-      <Route path="/events/:id" element={signedIn(<EventRoute />)} />
+      <Route path="/events" element={openPage(<EventsPage />)} />
+      <Route path="/events/:id" element={openPage(<EventRoute />)} />
       <Route path="/events/:id/guests" element={signedIn(<EventGuestsPage />)} />
       <Route path="/events/rsvp/:token" element={<EventRsvpPage />} />
       <Route path="/cart" element={buyer(<CartPage />)} />
@@ -253,17 +264,8 @@ export default function App() {
           </RequireAuth>
         }
       />
-      <Route path="/artworks/:id" element={signedIn(<ArtworkRoute />)} />
-      <Route
-        path="/artists/:slug"
-        element={
-          <RequireAuth>
-            <SiteLayout>
-              <ArtistRoute />
-            </SiteLayout>
-          </RequireAuth>
-        }
-      />
+      <Route path="/artworks/:id" element={openPage(<ArtworkRoute />, 'site')} />
+      <Route path="/artists/:slug" element={openPage(<ArtistRoute />, 'site')} />
       <Route path="/studio/artworks" element={studio(<InventoryPage />)} />
       <Route path="/studio/artworks/new" element={studio(<ArtworkEditorPage key="new" />)} />
       <Route path="/studio/artworks/:id/edit" element={studio(<EditArtworkRoute />)} />

@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   unfollow: vi.fn(),
   followers: vi.fn(),
   following: vi.fn(),
+  events: vi.fn(),
 }));
 
 vi.mock('../artworks/artworks-api', () => ({
@@ -36,6 +37,7 @@ vi.mock('../social/social-api', () => ({
     following: mocks.following,
   },
 }));
+vi.mock('../events/events-api', () => ({ eventsApi: { list: mocks.events } }));
 vi.mock('./sellers-api', async (orig) => ({
   ...(await orig<typeof import('./sellers-api')>()),
   sellersApi: { list: mocks.sellers, get: mocks.seller },
@@ -229,11 +231,52 @@ describe('DiscoverPage', () => {
     expect(screen.getByText('+ Xem thêm')).toBeInTheDocument();
   });
 
-  it('tab Sự kiện: ẩn tìm kiếm / bộ lọc, hiện thông báo chưa có', () => {
+  it('tab Sự kiện: ẩn tìm kiếm / bộ lọc, liệt kê sự kiện sắp diễn ra', async () => {
+    mocks.events.mockResolvedValue({
+      items: [
+        {
+          id: 'e1',
+          title: 'Workshop sơn mài',
+          type: 'workshop',
+          status: 'published',
+          phase: 'upcoming',
+          startsAt: '2030-01-05T02:00:00.000Z',
+          endsAt: '2030-01-05T04:00:00.000Z',
+          timezone: 'Asia/Ho_Chi_Minh',
+          location: { mode: 'offline', venue: 'Xưởng Lan', address: 'Hà Nội' },
+          coverImageUrl: null,
+          capacity: 10,
+          seatsLeft: 4,
+          registeredCount: 6,
+          visibility: 'public',
+          waitlistCount: 0,
+          registrationOpen: true,
+          registrationDeadline: null,
+          organizer: { id: 'u1', fullName: 'Nguyễn Thị Lan', avatarUrl: null, sellerSlug: 'lan' },
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 8,
+    });
     renderAt('/home?tab=events');
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Bộ lọc/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Sự kiện sắp ra mắt')).toBeInTheDocument();
+    expect(await screen.findByText('Workshop sơn mài')).toBeInTheDocument();
+    expect(mocks.events).toHaveBeenCalledWith(
+      expect.objectContaining({ when: 'upcoming', page: 1 }),
+      expect.anything(),
+    );
+    expect(screen.getByRole('link', { name: 'Xem tất cả sự kiện' })).toHaveAttribute(
+      'href',
+      '/events',
+    );
+  });
+
+  it('tab Sự kiện: chưa có sự kiện nào', async () => {
+    mocks.events.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 8 });
+    renderAt('/home?tab=events');
+    expect(await screen.findByText('Chưa có sự kiện sắp diễn ra.')).toBeInTheDocument();
   });
 });
 

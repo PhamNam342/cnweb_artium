@@ -222,6 +222,7 @@ export function ShipDialog({
           <input
             className="input"
             value={tracking}
+            placeholder="VD: GHN123456789"
             onChange={(e) => setTracking(e.target.value)}
             autoFocus
           />

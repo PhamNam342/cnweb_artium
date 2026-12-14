@@ -41,7 +41,7 @@ export function PromotionsPage({ platform = false }: { platform?: boolean }) {
     <div className="commerce-page">
       <header className="page-head">
         <div>
-          <h1 className="page-head__title">{platform ? 'Mã giảm giá của sàn' : 'Khuyến mãi'}</h1>
+          <h1 className="page-head__title">{platform ? 'Mã giảm giá của sàn' : 'Mã giảm giá'}</h1>
           <p className="page-head__desc">
             {platform
               ? 'Áp dụng cho cả đơn hàng; sàn chịu phần giảm, nghệ sĩ vẫn nhận đủ.'

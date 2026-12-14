@@ -261,28 +261,52 @@ function HeroStrip({ tiles, stats }: { tiles: Tile[]; stats: PlatformStats | nul
       </div>
     );
   };
+  const items: ReactNode[] = [
+    <div className="lp-strip__col" key="c0">
+      {show(0, 0)}
+      <ArtTile tile={pick(0)} size="short" />
+    </div>,
+    <ArtTile key="t1" tile={pick(1)} size="tall" wide />,
+    <div className="lp-strip__col" key="c2">
+      <ArtTile tile={pick(2)} size="short" />
+      {show(1, 1)}
+    </div>,
+    <ArtTile key="t3" tile={pick(3)} size="tall" />,
+    <div className="lp-strip__col" key="c4">
+      {show(2, 2)}
+      <ArtTile tile={pick(4)} size="short" />
+    </div>,
+    <ArtTile key="t5" tile={pick(5)} size="tall" wide />,
+    <div className="lp-strip__col" key="c6">
+      <ArtTile tile={pick(6)} size="short" />
+      {show(3, 3)}
+    </div>,
+    <ArtTile key="t7" tile={pick(7)} size="tall" />,
+  ];
+  // Dải chạy ngang vô tận: 2 bản giống nhau nối đuôi, trượt -50% rồi lặp lại; mỗi cột nhấp nhô lệch pha.
+  // Bản thứ 2 chỉ để nối liền mạch => ẩn với trình đọc màn hình và không nhận focus (inert).
   return (
     <div className="lp-strip" aria-label="Tác phẩm và số liệu Artium">
-      <div className="lp-strip__col">
-        {show(0, 0)}
-        <ArtTile tile={pick(0)} size="short" />
+      <div className="lp-marquee__track">
+        {[0, 1].map((copy) => (
+          <div
+            key={copy}
+            className="lp-marquee__set"
+            aria-hidden={copy === 1 || undefined}
+            inert={copy === 1 || undefined}
+          >
+            {items.map((el, i) => (
+              <div
+                key={i}
+                className="lp-bob"
+                style={{ '--bob-delay': `${-i * 0.7}s` } as CSSProperties}
+              >
+                {el}
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
-      <ArtTile tile={pick(1)} size="tall" wide />
-      <div className="lp-strip__col">
-        <ArtTile tile={pick(2)} size="short" />
-        {show(1, 1)}
-      </div>
-      <ArtTile tile={pick(3)} size="tall" />
-      <div className="lp-strip__col">
-        {show(2, 2)}
-        <ArtTile tile={pick(4)} size="short" />
-      </div>
-      <ArtTile tile={pick(5)} size="tall" wide />
-      <div className="lp-strip__col">
-        <ArtTile tile={pick(6)} size="short" />
-        {show(3, 3)}
-      </div>
-      <ArtTile tile={pick(7)} size="tall" />
     </div>
   );
 }

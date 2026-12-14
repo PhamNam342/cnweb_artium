@@ -108,4 +108,45 @@ describe('MessagesPage', () => {
     );
     expect(await screen.findByText('Xin chào')).toBeInTheDocument();
   });
+
+  it('kiểu Messenger: tin mình bên phải, gộp cụm tin liên tiếp, mốc giờ ở giữa, emoji to', async () => {
+    const msg = (id: string, senderId: string, content: string, createdAt: string) => ({
+      id,
+      conversationId: conversation.id,
+      sender: {
+        id: senderId,
+        displayName: senderId === user.id ? user.fullName : 'Nguyễn Lan',
+        avatarUrl: null,
+      },
+      type: 'text' as const,
+      content,
+      editedAt: null,
+      deleted: false,
+      createdAt,
+    });
+    api.detail.mockResolvedValue(conversation);
+    api.messages.mockResolvedValue({
+      items: [
+        msg('m1', 'artist-1', 'Chào bạn', '2026-12-09T10:00:00.000Z'),
+        msg('m2', 'artist-1', 'Tranh còn nhé', '2026-12-09T10:01:00.000Z'),
+        msg('m3', user.id, 'Cảm ơn chị', '2026-12-09T10:02:00.000Z'),
+        msg('m4', user.id, '😊', '2026-12-09T11:00:00.000Z'),
+      ],
+      nextBefore: null,
+    });
+    renderMessages('/messages/conversation-1');
+
+    const row = async (text: string) =>
+      (await screen.findByText(text)).closest('article') as HTMLElement;
+    const first = await row('Chào bạn');
+    const second = await row('Tranh còn nhé');
+    const mine = await row('Cảm ơn chị');
+    expect(first.className).toContain('message-row--first');
+    expect(first.className).not.toContain('message-row--last');
+    expect(second.className).toContain('message-row--last');
+    expect(mine.className).toContain('message-row--mine');
+    // Cách nhau > 15 phút => 2 mốc thời gian ở giữa
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
+    expect((await row('😊')).querySelector('.message-bubble--emoji')).not.toBeNull();
+  });
 });

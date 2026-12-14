@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/auth-context';
@@ -66,17 +66,54 @@ function dateKey(value: string): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-function dateLabel(value: string): string {
-  return new Date(value).toLocaleDateString('vi-VN', {
+const EMOJI_ONLY =
+  /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s*){1,3}$/u;
+
+/** Cách nhau quá 15 phút => hiện mốc thời gian ở giữa (kiểu Messenger). */
+const TIME_GAP_MS = 15 * 60 * 1000;
+/** Tin cùng người gửi cách nhau dưới 5 phút => gộp thành một cụm bong bóng. */
+const GROUP_GAP_MS = 5 * 60 * 1000;
+
+function needsTimeDivider(previous: UiMessage | undefined, message: UiMessage): boolean {
+  if (!previous) return true;
+  return (
+    dateKey(previous.createdAt) !== dateKey(message.createdAt) ||
+    new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() > TIME_GAP_MS
+  );
+}
+
+function sameGroup(a: UiMessage | undefined, b: UiMessage | undefined): boolean {
+  return (
+    !!a &&
+    !!b &&
+    a.sender.id === b.sender.id &&
+    !needsTimeDivider(a, b) &&
+    Math.abs(new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) <= GROUP_GAP_MS
+  );
+}
+
+/** Nhãn mốc thời gian: "21:23" (hôm nay), "Hôm qua 21:23", "21:23, 12 tháng 12" (năm nay), kèm năm nếu khác năm. */
+function timeDividerLabel(value: string): string {
+  const date = new Date(value);
+  const now = new Date();
+  const time = formatTime(value);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (dateKey(value) === dateKey(now.toISOString())) return time;
+  if (dateKey(value) === dateKey(yesterday.toISOString())) return `Hôm qua ${time}`;
+  const day = date.toLocaleDateString('vi-VN', {
     day: 'numeric',
     month: 'long',
-    year: 'numeric',
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
   });
+  return `${time}, ${day}`;
 }
 
 function MessageBubble({
   message,
   mine,
+  first,
+  last,
   canEdit,
   onReply,
   onEdit,
@@ -85,19 +122,54 @@ function MessageBubble({
 }: {
   message: UiMessage;
   mine: boolean;
+  /** Tin đầu / cuối của một cụm tin liên tiếp cùng người gửi (bo góc + avatar kiểu Messenger). */
+  first: boolean;
+  last: boolean;
   canEdit: boolean;
   onReply: (message: ConversationMessage) => void;
   onEdit: (message: ConversationMessage) => void;
   onDelete: (message: ConversationMessage) => void;
   onRetry: (message: UiMessage) => void;
 }) {
+  // Tác phẩm / ảnh / tệp: thẻ nền trắng, không tô màu bong bóng
+  const media =
+    !message.deleted &&
+    ((message.type === 'artwork_share' && !!message.artwork) || !!message.attachment);
+  // Chỉ 1–3 emoji => hiện to, không nền (như Messenger)
+  const emojiOnly =
+    !message.deleted &&
+    !media &&
+    !message.replyTo &&
+    EMOJI_ONLY.test((message.content ?? '').trim());
   return (
-    <article className={`message-row${mine ? ' message-row--mine' : ''}`}>
-      {!mine && (
-        <Avatar name={message.sender.displayName} url={message.sender.avatarUrl} size={30} />
-      )}
+    <article
+      className={[
+        'message-row',
+        mine && 'message-row--mine',
+        first && 'message-row--first',
+        last && 'message-row--last',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      title={formatTime(message.createdAt)}
+    >
+      {!mine &&
+        (last ? (
+          <Avatar name={message.sender.displayName} url={message.sender.avatarUrl} size={28} />
+        ) : (
+          <span className="message-row__avatar-space" aria-hidden="true" />
+        ))}
       <div className="message-row__body">
-        <div className={`message-bubble${mine ? ' message-bubble--mine' : ''}`}>
+        <div
+          className={[
+            'message-bubble',
+            mine && 'message-bubble--mine',
+            media && 'message-bubble--media',
+            emojiOnly && 'message-bubble--emoji',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
           {message.replyTo && (
             <div className="message-bubble__reply">
               <strong>{message.replyTo.senderName}</strong>
@@ -150,10 +222,10 @@ function MessageBubble({
           ) : (
             <p className="message-bubble__text">{message.content}</p>
           )}
-          <div className="message-bubble__meta">
-            {message.editedAt && <span>đã sửa · </span>}
-            <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
-          </div>
+          {message.editedAt && <div className="message-bubble__meta">đã sửa</div>}
+          <time className="sr-only" dateTime={message.createdAt}>
+            {formatTime(message.createdAt)}
+          </time>
         </div>
         {message.sendError ? (
           <div className="message-row__error">
@@ -803,13 +875,17 @@ export function MessagesPage() {
                   )}
                   {activeMessages.map((message, index) => {
                     const previous = activeMessages[index - 1];
-                    const showDate =
-                      !previous || dateKey(previous.createdAt) !== dateKey(message.createdAt);
+                    const next = activeMessages[index + 1];
+                    const showTime = needsTimeDivider(previous, message);
                     const mine = message.sender.id === user?.id;
                     return (
-                      <div key={message.id}>
-                        {showDate && (
-                          <div className="messages-date">{dateLabel(message.createdAt)}</div>
+                      <Fragment key={message.id}>
+                        {showTime && (
+                          <div className="messages-date" role="separator">
+                            <time dateTime={message.createdAt}>
+                              {timeDividerLabel(message.createdAt)}
+                            </time>
+                          </div>
                         )}
                         {editing?.id === message.id ? (
                           <form
@@ -841,6 +917,8 @@ export function MessagesPage() {
                           <MessageBubble
                             message={message}
                             mine={mine}
+                            first={!sameGroup(previous, message)}
+                            last={!sameGroup(message, next)}
                             canEdit={mine}
                             onReply={setReplyingTo}
                             onEdit={(item) => {
@@ -851,7 +929,7 @@ export function MessagesPage() {
                             onRetry={(item) => void retry(item)}
                           />
                         )}
-                      </div>
+                      </Fragment>
                     );
                   })}
                   <div ref={bottomRef} className="messages-bottom-sentinel" />

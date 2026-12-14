@@ -495,6 +495,20 @@ textarea.input {
   color: var(--c-text-3);
   font-size: 12px;
 }
+.tile--art {
+  background-size: cover;
+}
+.tile--art-warm {
+  background:
+    radial-gradient(circle at 30% 70%, rgb(255 255 255 / 0.18) 0 22%, transparent 23%),
+    radial-gradient(circle at 75% 25%, rgb(255 255 255 / 0.14) 0 14%, transparent 15%),
+    linear-gradient(180deg, #c97a55 0%, #e8c2a2 100%);
+}
+.tile--art-cool {
+  background:
+    radial-gradient(circle at 70% 60%, rgb(255 255 255 / 0.16) 0 20%, transparent 21%),
+    linear-gradient(180deg, #4f6fa3 0%, #a9bfe4 100%);
+}
 .perks {
   list-style: none;
   margin: 0;
@@ -667,6 +681,10 @@ textarea.input {
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+/* Tiêu đề nhận focus bằng code (tabIndex=-1) để trình đọc màn hình đọc — không cần viền focus. */
+.modal__title[tabindex='-1']:focus {
+  outline: none;
 }
 .modal__desc {
   font-size: 16px;

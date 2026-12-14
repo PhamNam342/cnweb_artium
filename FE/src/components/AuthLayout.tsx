@@ -4,8 +4,8 @@ import { LoginDecor, RegisterDecor } from './Decor';
 
 const PERKS = [
   'Trang portfolio cá nhân và kho tác phẩm cho nghệ sĩ',
-  'Khám phá, lưu moodboard và theo dõi nghệ sĩ yêu thích',
-  'Thanh toán an toàn qua PayOS, hóa đơn có mã QR',
+  'Khám phá tác phẩm, theo dõi nghệ sĩ và nhắn tin trực tiếp',
+  'Thanh toán an toàn qua VNPay, hóa đơn có mã QR',
 ];
 
 /** Bố cục chia đôi: khối đen thương hiệu bên trái, form bên phải. */
@@ -27,13 +27,9 @@ export function AuthLayout({
         {variant === 'login' ? (
           <>
             <div className="auth__tiles" aria-hidden="true">
-              <div className="tile" style={{ height: 300 }}>
-                Ảnh tác phẩm
-              </div>
+              <div className="tile tile--art tile--art-warm" style={{ height: 300 }} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div className="tile" style={{ height: 180 }}>
-                  Ảnh tác phẩm
-                </div>
+                <div className="tile tile--art tile--art-cool" style={{ height: 180 }} />
                 <div
                   className="tile"
                   style={{

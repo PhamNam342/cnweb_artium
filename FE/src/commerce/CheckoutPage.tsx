@@ -50,6 +50,7 @@ export function CheckoutPage() {
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; details: string[] } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<AddressErrors>({});
   const [code, setCode] = useState('');
   const [promo, setPromo] = useState<PromotionPreview | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
@@ -106,13 +107,29 @@ export function CheckoutPage() {
       setChecking(false);
     }
   }
-  const set = (k: keyof ShippingAddress) => (e: { target: { value: string } }) =>
+  const set = (k: keyof ShippingAddress) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
+    setFieldErrors((fe) => (fe[k] ? { ...fe, [k]: undefined } : fe));
+  };
+  const invalid = (k: keyof ShippingAddress) => (fieldErrors[k] ? true : undefined);
+  const fieldError = (k: keyof ShippingAddress) =>
+    fieldErrors[k] ? (
+      <span className="field__error" id={`ship-${k}-error`} role="alert">
+        {fieldErrors[k]}
+      </span>
+    ) : null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
+    const errs = validateAddress(form);
+    setFieldErrors(errs);
+    const firstBad = ADDRESS_FIELDS.find((k) => errs[k]);
+    if (firstBad) {
+      document.getElementById(`ship-${firstBad}`)?.focus();
+      return;
+    }
+    setSubmitting(true);
     try {
       const order = await ordersApi.create({
         shippingAddress: form,
@@ -164,18 +181,26 @@ export function CheckoutPage() {
           <section className="order-card">
             <h2 className="order-card__seller">Địa chỉ giao hàng</h2>
             <div className="form-grid">
-              <label className="field">
-                <span className="field__label">Họ tên người nhận</span>
+              <div className="field">
+                <label className="field__label" htmlFor="ship-fullName">
+                  Họ tên người nhận
+                </label>
                 <input
                   className="input"
                   required
                   autoComplete="name"
+                  id="ship-fullName"
+                  aria-invalid={invalid('fullName')}
+                  aria-describedby={fieldErrors.fullName ? 'ship-fullName-error' : undefined}
                   value={form.fullName}
                   onChange={set('fullName')}
                 />
-              </label>
-              <label className="field">
-                <span className="field__label">Số điện thoại</span>
+                {fieldError('fullName')}
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor="ship-phone">
+                  Số điện thoại
+                </label>
                 <input
                   className="input"
                   required
@@ -183,20 +208,30 @@ export function CheckoutPage() {
                   autoComplete="tel"
                   inputMode="tel"
                   placeholder="0912 345 678"
+                  id="ship-phone"
+                  aria-invalid={invalid('phone')}
+                  aria-describedby={fieldErrors.phone ? 'ship-phone-error' : undefined}
                   value={form.phone}
                   onChange={set('phone')}
                 />
-              </label>
-              <label className="field form-grid__wide">
-                <span className="field__label">Địa chỉ (số nhà, đường)</span>
+                {fieldError('phone')}
+              </div>
+              <div className="field form-grid__wide">
+                <label className="field__label" htmlFor="ship-line1">
+                  Địa chỉ (số nhà, đường)
+                </label>
                 <input
                   className="input"
                   required
                   autoComplete="address-line1"
+                  id="ship-line1"
+                  aria-invalid={invalid('line1')}
+                  aria-describedby={fieldErrors.line1 ? 'ship-line1-error' : undefined}
                   value={form.line1}
                   onChange={set('line1')}
                 />
-              </label>
+                {fieldError('line1')}
+              </div>
               <label className="field">
                 <span className="field__label">Phường / Xã</span>
                 <input className="input" value={form.ward ?? ''} onChange={set('ward')} />
@@ -205,16 +240,22 @@ export function CheckoutPage() {
                 <span className="field__label">Quận / Huyện</span>
                 <input className="input" value={form.district ?? ''} onChange={set('district')} />
               </label>
-              <label className="field form-grid__wide">
-                <span className="field__label">Tỉnh / Thành phố</span>
+              <div className="field form-grid__wide">
+                <label className="field__label" htmlFor="ship-province">
+                  Tỉnh / Thành phố
+                </label>
                 <input
                   className="input"
                   required
                   autoComplete="address-level1"
+                  id="ship-province"
+                  aria-invalid={invalid('province')}
+                  aria-describedby={fieldErrors.province ? 'ship-province-error' : undefined}
                   value={form.province}
                   onChange={set('province')}
                 />
-              </label>
+                {fieldError('province')}
+              </div>
               <label className="field form-grid__wide">
                 <span className="field__label">Ghi chú cho nghệ sĩ (không bắt buộc)</span>
                 <textarea
@@ -351,4 +392,23 @@ export function CheckoutPage() {
       </div>
     </form>
   );
+}
+
+type AddressErrors = Partial<Record<keyof ShippingAddress, string>>;
+const ADDRESS_FIELDS: (keyof ShippingAddress)[] = ['fullName', 'phone', 'line1', 'province'];
+
+/** Kiểm tra giống ShippingAddressDto ở backend để báo lỗi ngay dưới từng ô. */
+function validateAddress(a: ShippingAddress): AddressErrors {
+  const errs: AddressErrors = {};
+  const name = a.fullName.trim();
+  if (name.length < 2 || name.length > 100) errs.fullName = 'Nhập họ tên người nhận (2–100 ký tự)';
+  const phone = a.phone.replace(/[\s.-]/g, '');
+  if (!phone) errs.phone = 'Nhập số điện thoại';
+  else if (!/^(\+84|0)\d{9,10}$/.test(phone))
+    errs.phone = 'Số điện thoại không hợp lệ (VD: 0912 345 678)';
+  const line1 = a.line1.trim();
+  if (line1.length < 3 || line1.length > 255)
+    errs.line1 = 'Nhập số nhà, tên đường (ít nhất 3 ký tự)';
+  if (a.province.trim().length < 2) errs.province = 'Nhập tỉnh / thành phố';
+  return errs;
 }

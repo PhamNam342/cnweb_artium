@@ -159,16 +159,56 @@
 }
 
 /* --- Dải ảnh + ô số liệu (Figma Col: gap 16, ảnh dọc 383, ảnh thấp 268, ô số 214x99) --- */
+/* Dải chạy ngang vô tận + từng cột nhấp nhô lệch pha; rê chuột vào thì dừng để bấm được */
 .lp-strip {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  padding: 20px 0 80px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.lp-marquee__track {
   display: flex;
-  justify-content: center;
+  width: max-content;
+  animation: lp-marquee 60s linear infinite;
+}
+.lp-strip:hover .lp-marquee__track,
+.lp-strip:focus-within .lp-marquee__track {
+  animation-play-state: paused;
+}
+.lp-marquee__set {
+  display: flex;
   align-items: flex-start;
   gap: 16px;
-  width: max-content;
-  min-width: 100%;
-  margin-left: 50%;
-  transform: translateX(-50%);
-  padding: 20px 0 80px;
+  /* Khoảng cách giữa 2 bản = gap => vòng lặp liền mạch */
+  padding: 24px 16px 24px 0;
+}
+.lp-bob {
+  flex: none;
+  animation: lp-bob 6s ease-in-out infinite;
+  animation-delay: var(--bob-delay, 0s);
+  will-change: transform;
+}
+.lp-strip:hover .lp-bob {
+  animation-play-state: paused;
+}
+@keyframes lp-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes lp-bob {
+  0%,
+  100% {
+    transform: translateY(-14px);
+  }
+  50% {
+    transform: translateY(14px);
+  }
 }
 .lp-strip__col {
   display: flex;
@@ -199,6 +239,15 @@
   height: 100%;
   object-fit: cover;
   transition: transform 0.5s ease;
+}
+a.lp-tile {
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease;
+}
+a.lp-tile:hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
 }
 a.lp-tile:hover img {
   transform: scale(1.04);
@@ -817,7 +866,7 @@ a.lp-tile:hover img {
     font-size: 36px;
   }
   /* Dải tác phẩm thu nhỏ để thấy nhiều cột như bản desktop */
-  .lp-strip {
+  .lp-marquee__track {
     zoom: 0.55;
   }
   .lp-strip {
@@ -869,6 +918,13 @@ a.lp-tile:hover img {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .lp-marquee__track,
+  .lp-bob {
+    animation: none;
+  }
+  .lp-strip {
+    overflow-x: auto;
+  }
   .lp-tile img,
   .lp-artist,
   .lp-btn {

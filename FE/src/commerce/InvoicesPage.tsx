@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { artworksApi } from '../artworks/artworks-api';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
@@ -274,6 +274,13 @@ interface Row {
   quantity: number;
 }
 
+/** State gửi sang /studio/invoices/new từ trang tác phẩm. */
+interface InvoiceArtworkPrefill {
+  id: string;
+  title: string;
+  price: number | null;
+}
+
 let rowKey = 0;
 const blankRow = (): Row => ({
   key: ++rowKey,
@@ -339,6 +346,8 @@ function InvoiceForm({
 }) {
   const [name, setName] = useState(initial?.customerName ?? '');
   const [email, setEmail] = useState(initial?.customerEmail ?? '');
+  // Mở từ nút "Tạo hóa đơn" ở trang tác phẩm => điền sẵn dòng đầu bằng tác phẩm đó
+  const prefill = (useLocation().state as { artwork?: InvoiceArtworkPrefill } | null)?.artwork;
   const [rows, setRows] = useState<Row[]>(() =>
     initial
       ? initial.items.map((i) => ({
@@ -348,7 +357,16 @@ function InvoiceForm({
           unitPrice: i.unitPrice,
           quantity: i.quantity,
         }))
-      : [blankRow()],
+      : prefill
+        ? [
+            {
+              ...blankRow(),
+              artworkId: prefill.id,
+              description: prefill.title,
+              unitPrice: prefill.price,
+            },
+          ]
+        : [blankRow()],
   );
   const [discount, setDiscount] = useState<number | null>(initial?.discountAmount || null);
   const [note, setNote] = useState(initial?.note ?? '');

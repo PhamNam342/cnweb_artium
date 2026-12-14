@@ -1,4 +1,4 @@
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { useCartCount } from '../commerce/cart-store';
 import { NotificationBell } from '../social/notifications/NotificationBell';
@@ -15,7 +15,7 @@ import { canBuy } from '../lib/roles';
 export function AppHeader() {
   const { user } = useAuth();
   const cartCount = useCartCount();
-  if (!user) return null;
+  if (!user) return <GuestHeader />;
   return (
     <header className="app-header">
       <div className="app-header__left">
@@ -47,7 +47,7 @@ export function AppHeader() {
           aria-label="Đăng moment"
           title="Đăng moment"
         >
-          <Icon name="plus" size={16} strokeWidth={2.6} />
+          <Icon name="moment" size={18} />
         </Link>
         {canBuy(user) && (
           <Link to="/cart" className="cart-link" aria-label={`Giỏ hàng (${cartCount} tác phẩm)`}>
@@ -60,6 +60,34 @@ export function AppHeader() {
         <ConversationBadgeLink />
         <NotificationBell />
         <UserMenu />
+      </div>
+    </header>
+  );
+}
+
+/** Header cho khách xem trang công khai (link chia sẻ): logo, Sự kiện, nút đăng nhập / đăng ký. */
+function GuestHeader() {
+  const location = useLocation();
+  const from = { from: location.pathname + location.search };
+  return (
+    <header className="app-header">
+      <div className="app-header__left">
+        <Link to="/" className="logo" style={{ fontSize: 24 }}>
+          ARTIUM
+        </Link>
+        <nav className="app-header__nav" aria-label="Điều hướng chính">
+          <NavLink to="/events" className="app-header__link">
+            Sự kiện
+          </NavLink>
+        </nav>
+      </div>
+      <div className="app-header__user">
+        <Link to="/login" state={from} className="btn btn--outline btn--sm">
+          Đăng nhập
+        </Link>
+        <Link to="/register" state={from} className="btn btn--primary btn--sm">
+          Đăng ký
+        </Link>
       </div>
     </header>
   );
